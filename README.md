@@ -12,14 +12,16 @@ Test period: July 2018 to March 2020, about 3 million transactions that come aft
 |---|---:|---:|---:|---:|---:|
 | Logistic regression | 0.275 | 81.1% | 0.78% | 46.5% | 30 s |
 | XGBoost | 0.513 | 82.9% | 2.81% | 61.3% | 3.5 min |
-| LSTM | TBD | TBD | TBD | TBD | TBD |
+| **LSTM** | **0.596** | 80.9% | **3.74%** | **68.9%** | 36 min |
 | *Flagging at random* | *0.002* | | *0.17%* | | |
 
 - **Recall and precision** are measured at each model's operating threshold, which was set on validation data to catch 80% of headline fraud. Test recall therefore isn't exactly 80%.
 - **Caught at 5:1** is the dataset authors' benchmark: the share of fraud caught while allowing at most five false alarms per caught fraud. They report 76.1% for XGBoost with 46 engineered features and 85.0% for their best transformer.
-- **Training time** is on a laptop CPU (Ryzen 7 PRO 6850U), without loading the data or scoring the test set.
+- **Training time** is on a laptop CPU (Ryzen 7 PRO 6850U), without loading the data or scoring the test set (about 10 more minutes for the LSTM). The LSTM shared the machine with other work for part of its run.
 
-Catching 80% of this fraud is expensive. At its operating threshold, XGBoost raises about 35 false alarms for each fraud it catches, and logistic regression about 127. V3 will put a price on that.
+**The LSTM is best on headline fraud**, the kind that hides in a card's history. That is the expected direction, because it is the only V1 model that can see history. It is one training run per model, with no tuning beyond a short check of learning rates. On all fraud its lead shrinks: XGBoost matches it at 5:1 (87.9% against 87.8%).
+
+**Catching 80% of this fraud is expensive with any of them.** At its operating threshold, the LSTM raises about 26 false alarms for each fraud it catches, XGBoost about 35 and logistic regression about 127. V3 will put a price on that.
 
 <details>
 <summary>The same models on all fraud, easy cases included</summary>
@@ -28,7 +30,7 @@ Catching 80% of this fraud is expensive. At its operating threshold, XGBoost rai
 |---|---:|---:|---:|---:|
 | Logistic regression | 0.542 | 92.1% | 2.14% | 78.5% |
 | XGBoost | 0.768 | 92.7% | 7.34% | 87.9% |
-| LSTM | TBD | TBD | TBD | TBD |
+| LSTM | 0.799 | 90.6% | 9.62% | 87.8% |
 
 Same thresholds as above.
 
@@ -38,6 +40,16 @@ Same thresholds as above.
 
 You need Docker with Compose, and about 20 GB of free disk (the loaded database takes about half).
 
+First, create a `.env` file with a password for the database. There is no default, so nothing starts without it:
+
+```bash
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
+```
+
+Git ignores `.env`, so the password stays on your machine. [`.env.example`](.env.example) shows the format if you would rather write it by hand. Postgres only reads the password when it creates the database; [COMMANDS.md](COMMANDS.md#change-the-database-password) shows how to change it later.
+
+Then start the app and load the data:
+
 ```bash
 docker compose up -d --build                     # database, migrations, API, frontend
 docker compose --profile load run --rm loader    # once: download and load the 24.9M transactions
@@ -46,7 +58,7 @@ docker compose --profile load run --rm loader    # once: download and load the 2
 - App: <http://localhost:8080>
 - API docs: <http://localhost:8000/docs>
 
-The comparison pages work without the second command, because trained models and their metrics are in `artifacts/`. Without the data, though, `/predict` finds no history for the dataset's cards.
+The comparison pages work without loading the data, because trained models and their metrics are in `artifacts/`. Until then, though, `/predict` finds no history for the dataset's cards.
 
 The loader downloads about 310 MB from a pinned dataset revision and checks every file's hash. It loads everything in one database transaction and commits only if the row and fraud counts of each split are right. Running it again does nothing.
 
@@ -140,7 +152,8 @@ Integration tests need Postgres and a database whose name ends in `_test`, becau
 ```bash
 docker compose up -d --wait db
 docker compose exec db createdb -U fraud fraud_test
-TEST_DATABASE_URL=postgresql+psycopg://fraud:fraud@localhost:5432/fraud_test uv run pytest
+source ../.env
+TEST_DATABASE_URL="postgresql+psycopg://fraud:$POSTGRES_PASSWORD@localhost:5432/fraud_test" uv run pytest
 ```
 
 Frontend, with the API running on port 8000:

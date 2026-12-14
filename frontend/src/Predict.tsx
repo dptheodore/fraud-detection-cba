@@ -139,7 +139,7 @@ export function Predict({ models }: { models: ModelSummary[] }) {
           <p>
             {first.is_first_transaction
               ? "This is the card's first transaction, so there is no history to compare it with."
-              : `The card has history: the latest ${first.history_length} earlier transactions were available. Only the LSTM uses them in this version.`}
+              : `Earlier transactions available for this card: ${first.history_length}${first.history_length === 127 ? " (the most a model can use)" : ""}. Only the LSTM uses them in this version.`}
           </p>
           <div className="scroll">
             <table>

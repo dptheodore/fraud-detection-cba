@@ -1,0 +1,59 @@
+{
+ "name": "lstm",
+ "version": "4bc57672e3f6",
+ "trained_at": "2026-12-14T02:18:59+00:00",
+ "training_seconds": 2153,
+ "seed": 0,
+ "fraud_weight": 233.5002477860852,
+ "dataset_revision": "71136b34bbb14fc7b6e96de86f3a8dc9c6d9ef2a",
+ "libraries": {
+  "torch": "2.15.0+cpu",
+  "xgboost-cpu": "3.4.1",
+  "numpy": "2.5.5"
+ },
+ "training": {
+  "best_epoch": 7,
+  "log": [
+   {
+    "epoch": 1,
+    "loss": 0.483087270170676,
+    "validation_pr_auc": 0.532358190239114
+   },
+   {
+    "epoch": 2,
+    "loss": 0.2537531801922755,
+    "validation_pr_auc": 0.5409681320600458
+   },
+   {
+    "epoch": 3,
+    "loss": 0.16835703073408115,
+    "validation_pr_auc": 0.564701339825658
+   },
+   {
+    "epoch": 4,
+    "loss": 0.11169111283891128,
+    "validation_pr_auc": 0.5827443158358514
+   },
+   {
+    "epoch": 5,
+    "loss": 0.07515262103724209,
+    "validation_pr_auc": 0.594706495398309
+   },
+   {
+    "epoch": 6,
+    "loss": 0.0520285938725327,
+    "validation_pr_auc": 0.5934596824315975
+   },
+   {
+    "epoch": 7,
+    "loss": 0.0390437280857992,
+    "validation_pr_auc": 0.5949882751552452
+   },
+   {
+    "epoch": 8,
+    "loss": 0.03392658454902244,
+    "validation_pr_auc": 0.5946842826547475
+   }
+  ]
+ }
+}

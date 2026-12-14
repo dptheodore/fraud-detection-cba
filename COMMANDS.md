@@ -7,6 +7,7 @@ Run everything from the repository root unless a block starts with `cd`. The [RE
 First time:
 
 ```bash
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env    # a password for the database; git ignores this file
 docker compose up -d --build                     # build and start everything
 docker compose --profile load run --rm loader    # load the 24.9M transactions (once)
 ```
@@ -26,9 +27,20 @@ After that:
 |---|---|
 | App | <http://localhost:8080> |
 | API docs, with a form to try each endpoint | <http://localhost:8000/docs> |
-| Postgres | `localhost:5432`, user, password and database all `fraud` |
+| Postgres | `localhost:5432`, user and database `fraud`, password in `.env` |
 
-To use another database password, put `POSTGRES_PASSWORD=...` in a `.env` file **before the first start**. Postgres only reads it when it creates the database. It goes into a URL, so stick to letters and digits.
+Do not run the first-time `echo` again once the database exists: it would replace the password the database was created with.
+
+### Change the database password
+
+Postgres only reads `.env` when it creates the database, so change the password in both places. Your data is kept.
+
+```bash
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
+source .env
+echo "ALTER USER fraud PASSWORD '$POSTGRES_PASSWORD'" | docker compose exec -T db psql -U fraud
+docker compose up -d
+```
 
 ## Use the API
 
@@ -91,10 +103,10 @@ uv sync                                                          # once
 uv run python -m fraud_cba.training.train logistic-regression    # under a minute
 uv run python -m fraud_cba.training.train xgboost                # about 4 minutes
 uv run python -m fraud_cba.training.lstm_pilot                   # optional: does it converge, and how long will it take?
-uv run python -m fraud_cba.training.train lstm                   # projected at about 40 minutes; final time TBD
+uv run python -m fraud_cba.training.train lstm                   # about 45 minutes, test scoring included
 ```
 
-Times are for a Ryzen 7 PRO 6850U laptop with nothing else running.
+Times are for a Ryzen 7 PRO 6850U laptop.
 
 Training **replaces** that model's files in `artifacts/<model>/`. To start using the new model:
 
@@ -142,7 +154,8 @@ docker compose up -d --wait db
 docker compose exec db createdb -U fraud fraud_test              # once
 
 cd backend
-TEST_DATABASE_URL=postgresql+psycopg://fraud:fraud@localhost:5432/fraud_test uv run pytest
+source ../.env
+TEST_DATABASE_URL="postgresql+psycopg://fraud:$POSTGRES_PASSWORD@localhost:5432/fraud_test" uv run pytest
 ```
 
 Run the API from source, reloading on changes. Stop the one in Docker first, because both use port 8000:
@@ -198,6 +211,8 @@ git push origin v1.0.0
 
 | Problem | Try |
 |---|---|
+| `POSTGRES_PASSWORD is missing a value` or `is not set` | Create `.env`, as in the first-time steps |
+| `password authentication failed for user "fraud"` | `.env` no longer matches the database. Run the last three commands under [Change the database password](#change-the-database-password) |
 | `port is already allocated` | Something else uses 5432, 8000 or 8080. Stop it, or change the left-hand port in `compose.yaml` |
 | The loader says `transactions already holds different data` | The table was filled by something else. `docker compose down -v`, then follow the first-time steps |
 | Every card comes back as a first transaction | The data is not loaded. Run the loader |

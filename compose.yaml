@@ -1,3 +1,5 @@
+# Needs POSTGRES_PASSWORD in .env (see .env.example).
+#
 # docker compose up                                  start everything
 # docker compose --profile load run --rm loader      load the 24.9M transactions (once)
 
@@ -7,14 +9,15 @@ x-backend: &backend
     context: .
     dockerfile: backend/Dockerfile
   environment:
-    DATABASE_URL: postgresql+psycopg://fraud:${POSTGRES_PASSWORD:-fraud}@db:5432/fraud
+    POSTGRES_HOST: db
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env and set a password}
 
 services:
   db:
     image: postgres:17
     environment:
       POSTGRES_USER: fraud
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fraud}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env and set a password}
       POSTGRES_DB: fraud
     command: postgres -c max_wal_size=4GB -c maintenance_work_mem=512MB
     shm_size: 256mb

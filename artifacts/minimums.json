@@ -1,4 +1,5 @@
 {
  "logistic-regression": 0.226,
- "xgboost": 0.404
+ "xgboost": 0.404,
+ "lstm": 0.535
 }

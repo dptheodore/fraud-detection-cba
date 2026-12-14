@@ -1,6 +1,7 @@
 """Tables and connections. Alembic's migrations are what actually creates the tables."""
 
 from sqlalchemy import (
+    URL,
     BigInteger,
     Boolean,
     Column,
@@ -89,5 +90,5 @@ predictions = Table(
 )
 
 
-def make_engine(url: str | None = None) -> Engine:
-    return create_engine(url or settings.database_url, pool_pre_ping=True)
+def make_engine(url: str | URL | None = None) -> Engine:
+    return create_engine(url or settings.database(), pool_pre_ping=True)
