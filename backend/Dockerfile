@@ -1,4 +1,4 @@
-FROM python:3.12-slim AS build
+FROM python:3.13-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.15 /uv /bin/uv
 ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never
 WORKDIR /app/backend
@@ -7,7 +7,7 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY backend/src src
 RUN uv sync --locked --no-dev
 
-FROM python:3.12-slim
+FROM python:3.13-slim
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 1000 app \
