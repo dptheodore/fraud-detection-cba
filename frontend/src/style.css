@@ -1,0 +1,92 @@
+:root {
+  --surface: #fcfcfb;
+  --raised: #f0efec;
+  --line: #dddbd5;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --link: #1c5cab;
+  --danger: #b02a2a;
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--surface);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #1a1a19;
+    --raised: #2a2a28;
+    --line: #42423e;
+    --ink: #f0efec;
+    --ink-2: #c3c2b7;
+    --link: #86b6ef;
+    --danger: #f09a9a;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+header, main { max-width: 960px; margin: 0 auto; padding: 16px; }
+header { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: baseline; border-bottom: 1px solid var(--line); }
+h1 { font-size: 1.15rem; margin: 0; }
+h2 { font-size: 1.35rem; margin: 0 0 8px; text-wrap: balance; }
+h3 { font-size: 1rem; margin: 24px 0 8px; }
+p { max-width: 70ch; }
+section { margin: 24px 0 40px; }
+a { color: var(--link); }
+nav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+nav a { text-decoration: none; padding: 4px 0; }
+nav a[aria-current] { color: var(--ink); font-weight: 600; border-bottom: 2px solid currentColor; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.muted { color: var(--ink-2); font-size: 0.9rem; }
+[role="alert"] { color: var(--danger); }
+[aria-busy="true"] { opacity: 0.6; }
+
+.views { border: 0; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.views legend { font-weight: 600; padding: 0; }
+
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 10px 12px 10px 0; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+thead th { color: var(--ink-2); font-size: 0.9rem; font-weight: 500; }
+tbody th { font-weight: 500; }
+.num { text-align: right; }
+.confusion { max-width: 560px; }
+.key { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 8px; vertical-align: middle; }
+
+.tiles { display: flex; flex-wrap: wrap; gap: 16px 48px; margin: 16px 0; }
+.tiles dt { color: var(--ink-2); font-size: 0.9rem; }
+.tiles dd { margin: 0; font-size: 1.75rem; font-weight: 600; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 12px 0; }
+.grow { flex: 1 1 320px; }
+input[type="range"] { display: block; width: 100%; margin: 12px 0 4px; accent-color: var(--link); }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px 20px; margin: 20px 0; }
+.fields label { font-size: 0.9rem; color: var(--ink-2); }
+.fields input, .fields select { display: block; width: 100%; margin-top: 4px; }
+input:not([type="range"], [type="radio"]), select, button {
+  font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-height: 40px;
+}
+button { cursor: pointer; background: var(--raised); }
+button:disabled { cursor: default; opacity: 0.6; }
+.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); padding-inline: 18px; }
+
+.chart { margin: 0; max-width: 760px; }
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 0; margin: 8px 0; font-size: 0.9rem; }
+.plot { position: relative; }
+.plot svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.grid { stroke: var(--line); stroke-width: 1; }
+.baseline { stroke: var(--ink-2); stroke-width: 1; }
+.crosshair { stroke: var(--ink-2); stroke-width: 1; }
+.tick, .axis { fill: var(--ink-2); font-size: 12px; }
+.line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.dot { stroke: var(--surface); stroke-width: 2; }
+.tooltip {
+  position: absolute; top: 12px; pointer-events: none; max-width: 48%;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 8px 12px; font-size: 0.85rem; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+}

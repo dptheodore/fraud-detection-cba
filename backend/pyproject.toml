@@ -1,0 +1,56 @@
+[project]
+name = "fraud-cba"
+version = "0.1.0"
+description = "Cost-benefit comparison of card-fraud detection models"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic",
+    "fastapi",
+    "numpy",
+    "psycopg[binary]",
+    "pyarrow",
+    "pydantic-settings",
+    "scikit-learn",
+    "sqlalchemy",
+    "torch",
+    "uvicorn",
+    "xgboost-cpu",
+]
+
+[dependency-groups]
+dev = ["httpx", "pre-commit", "pyright", "pytest", "ruff"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fraud_cba"]
+
+# CPU wheels keep the image and the lockfile small. To train on a GPU, install a CUDA build of
+# torch into the virtualenv; the training code picks it up by itself.
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "NPY", "SIM", "RUF"]
+
+[tool.pyright]
+include = ["src", "tests"]
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: needs a running Postgres (TEST_DATABASE_URL)"]

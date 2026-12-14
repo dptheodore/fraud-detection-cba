@@ -1,0 +1,39 @@
+{
+ "name": "logistic-regression",
+ "version": "8da20c4320da",
+ "trained_at": "2026-12-14T01:28:21+00:00",
+ "training_seconds": 30,
+ "seed": 0,
+ "fraud_weight": 233.5002477860852,
+ "dataset_revision": "71136b34bbb14fc7b6e96de86f3a8dc9c6d9ef2a",
+ "libraries": {
+  "torch": "2.15.0+cpu",
+  "xgboost-cpu": "3.4.1",
+  "numpy": "2.5.5"
+ },
+ "training": {
+  "best_epoch": 2,
+  "log": [
+   {
+    "epoch": 1,
+    "loss": 0.5886074249092881,
+    "validation_pr_auc": 0.22930049602600383
+   },
+   {
+    "epoch": 2,
+    "loss": 0.40077623760736025,
+    "validation_pr_auc": 0.25105609149330455
+   },
+   {
+    "epoch": 3,
+    "loss": 0.3693300352261231,
+    "validation_pr_auc": 0.24971339612140414
+   },
+   {
+    "epoch": 4,
+    "loss": 0.3556420027135729,
+    "validation_pr_auc": 0.2465082971623304
+   }
+  ]
+ }
+}

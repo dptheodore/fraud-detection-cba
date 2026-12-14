@@ -1,0 +1,17 @@
+{
+ "name": "xgboost",
+ "version": "f5e3f3718872",
+ "trained_at": "2026-12-14T01:32:11+00:00",
+ "training_seconds": 211,
+ "seed": 0,
+ "fraud_weight": 233.5002477860852,
+ "dataset_revision": "71136b34bbb14fc7b6e96de86f3a8dc9c6d9ef2a",
+ "libraries": {
+  "torch": "2.15.0+cpu",
+  "xgboost-cpu": "3.4.1",
+  "numpy": "2.5.5"
+ },
+ "training": {
+  "trees": 149
+ }
+}

@@ -1,0 +1,64 @@
+# docker compose up                                  start everything
+# docker compose --profile load run --rm loader      load the 24.9M transactions (once)
+
+x-backend: &backend
+  image: fraud-cba-api
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  environment:
+    DATABASE_URL: postgresql+psycopg://fraud:${POSTGRES_PASSWORD:-fraud}@db:5432/fraud
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: fraud
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fraud}
+      POSTGRES_DB: fraud
+    command: postgres -c max_wal_size=4GB -c maintenance_work_mem=512MB
+    shm_size: 256mb
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: pg_isready -U fraud -d fraud
+      interval: 5s
+      retries: 10
+
+  migrate:
+    <<: *backend
+    command: alembic upgrade head
+    depends_on:
+      db: { condition: service_healthy }
+
+  loader:
+    <<: *backend
+    profiles: [load]
+    command: python -m fraud_cba.data.load
+    volumes: ["dataset:/app/data"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  api:
+    <<: *backend
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: python -c "import urllib.request as r; r.urlopen('http://localhost:8000/health')"
+      interval: 10s
+      start_period: 30s
+      retries: 5
+
+  frontend:
+    image: fraud-cba-frontend
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  dataset:

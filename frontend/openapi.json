@@ -1,0 +1,660 @@
+{
+ "components": {
+  "schemas": {
+   "Confusion": {
+    "properties": {
+     "false_negatives": {
+      "title": "False Negatives",
+      "type": "integer"
+     },
+     "false_positives": {
+      "title": "False Positives",
+      "type": "integer"
+     },
+     "true_negatives": {
+      "title": "True Negatives",
+      "type": "integer"
+     },
+     "true_positives": {
+      "title": "True Positives",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "true_positives",
+     "false_positives",
+     "false_negatives",
+     "true_negatives"
+    ],
+    "title": "Confusion",
+    "type": "object"
+   },
+   "CurvePoint": {
+    "properties": {
+     "precision": {
+      "title": "Precision",
+      "type": "number"
+     },
+     "recall": {
+      "title": "Recall",
+      "type": "number"
+     },
+     "threshold": {
+      "title": "Threshold",
+      "type": "number"
+     }
+    },
+    "required": [
+     "threshold",
+     "precision",
+     "recall"
+    ],
+    "title": "CurvePoint",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "Health": {
+    "properties": {
+     "status": {
+      "const": "ok",
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "Health",
+    "type": "object"
+   },
+   "ModelMetrics": {
+    "properties": {
+     "confusion": {
+      "$ref": "#/components/schemas/Confusion"
+     },
+     "fraud_rate": {
+      "description": "Precision of flagging at random",
+      "title": "Fraud Rate",
+      "type": "number"
+     },
+     "name": {
+      "enum": [
+       "logistic-regression",
+       "xgboost",
+       "lstm"
+      ],
+      "title": "Name",
+      "type": "string"
+     },
+     "operating_threshold": {
+      "title": "Operating Threshold",
+      "type": "number"
+     },
+     "pr_auc": {
+      "title": "Pr Auc",
+      "type": "number"
+     },
+     "pr_curve": {
+      "items": {
+       "$ref": "#/components/schemas/CurvePoint"
+      },
+      "title": "Pr Curve",
+      "type": "array"
+     },
+     "precision": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null when nothing is flagged",
+      "title": "Precision"
+     },
+     "recall": {
+      "title": "Recall",
+      "type": "number"
+     },
+     "threshold_used": {
+      "description": "The nearest threshold with exact counts",
+      "title": "Threshold Used",
+      "type": "number"
+     },
+     "view": {
+      "enum": [
+       "headline",
+       "all"
+      ],
+      "title": "View",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "view",
+     "operating_threshold",
+     "threshold_used",
+     "pr_auc",
+     "fraud_rate",
+     "precision",
+     "recall",
+     "confusion",
+     "pr_curve"
+    ],
+    "title": "ModelMetrics",
+    "type": "object"
+   },
+   "ModelSummary": {
+    "properties": {
+     "metrics": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "$ref": "#/components/schemas/Topline"
+        },
+        "propertyNames": {
+         "enum": [
+          "headline",
+          "all"
+         ]
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Metrics"
+     },
+     "name": {
+      "enum": [
+       "logistic-regression",
+       "xgboost",
+       "lstm"
+      ],
+      "title": "Name",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "trained",
+       "untrained"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "target_recall": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Recall"
+     },
+     "threshold": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Threshold"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
+     }
+    },
+    "required": [
+     "name",
+     "status"
+    ],
+    "title": "ModelSummary",
+    "type": "object"
+   },
+   "PredictRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "amount": {
+      "description": "US dollars; negative is a refund",
+      "maximum": 10000000.0,
+      "minimum": -10000000.0,
+      "title": "Amount",
+      "type": "number"
+     },
+     "card": {
+      "maximum": 9.223372036854776e+18,
+      "minimum": 0.0,
+      "title": "Card",
+      "type": "integer"
+     },
+     "errors": {
+      "default": "",
+      "maxLength": 200,
+      "pattern": "^[^\\x00]*$",
+      "title": "Errors",
+      "type": "string"
+     },
+     "mcc": {
+      "maximum": 9999.0,
+      "minimum": 0.0,
+      "title": "Mcc",
+      "type": "integer"
+     },
+     "merchant_city": {
+      "maxLength": 200,
+      "pattern": "^[^\\x00]*$",
+      "title": "Merchant City",
+      "type": "string"
+     },
+     "merchant_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "pattern": "^-?\\d+$",
+        "type": "string"
+       }
+      ],
+      "title": "Merchant Id"
+     },
+     "merchant_state": {
+      "default": "",
+      "maxLength": 200,
+      "pattern": "^[^\\x00]*$",
+      "title": "Merchant State",
+      "type": "string"
+     },
+     "timestamp": {
+      "description": "Local time without a zone. Cut to the minute, the dataset's precision.",
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+     },
+     "transaction_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Send the same id to score one transaction with several models.",
+      "title": "Transaction Id"
+     },
+     "use_chip": {
+      "enum": [
+       "Chip Transaction",
+       "Swipe Transaction",
+       "Online Transaction"
+      ],
+      "title": "Use Chip",
+      "type": "string"
+     }
+    },
+    "required": [
+     "card",
+     "timestamp",
+     "amount",
+     "use_chip",
+     "mcc",
+     "merchant_id",
+     "merchant_city"
+    ],
+    "title": "PredictRequest",
+    "type": "object"
+   },
+   "Prediction": {
+    "properties": {
+     "fraud_probability": {
+      "description": "The score with the training loss weight undone",
+      "title": "Fraud Probability",
+      "type": "number"
+     },
+     "history_length": {
+      "description": "Earlier transactions the model could look at",
+      "title": "History Length",
+      "type": "integer"
+     },
+     "is_first_transaction": {
+      "title": "Is First Transaction",
+      "type": "boolean"
+     },
+     "is_flagged": {
+      "title": "Is Flagged",
+      "type": "boolean"
+     },
+     "model": {
+      "enum": [
+       "logistic-regression",
+       "xgboost",
+       "lstm"
+      ],
+      "title": "Model",
+      "type": "string"
+     },
+     "model_version": {
+      "title": "Model Version",
+      "type": "string"
+     },
+     "score": {
+      "description": "What the threshold applies to",
+      "title": "Score",
+      "type": "number"
+     },
+     "threshold": {
+      "title": "Threshold",
+      "type": "number"
+     },
+     "transaction_id": {
+      "format": "uuid",
+      "title": "Transaction Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "transaction_id",
+     "model",
+     "model_version",
+     "score",
+     "fraud_probability",
+     "threshold",
+     "is_flagged",
+     "is_first_transaction",
+     "history_length"
+    ],
+    "title": "Prediction",
+    "type": "object"
+   },
+   "Topline": {
+    "properties": {
+     "fraud_caught_at_5_to_1": {
+      "title": "Fraud Caught At 5 To 1",
+      "type": "number"
+     },
+     "frauds": {
+      "title": "Frauds",
+      "type": "integer"
+     },
+     "pr_auc": {
+      "title": "Pr Auc",
+      "type": "number"
+     },
+     "precision": {
+      "title": "Precision",
+      "type": "number"
+     },
+     "recall": {
+      "title": "Recall",
+      "type": "number"
+     },
+     "transactions": {
+      "title": "Transactions",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pr_auc",
+     "precision",
+     "recall",
+     "fraud_caught_at_5_to_1",
+     "transactions",
+     "frauds"
+    ],
+    "title": "Topline",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   }
+  }
+ },
+ "info": {
+  "title": "Fraud-Detection-CBA",
+  "version": "0.1.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/health": {
+   "get": {
+    "operationId": "health_health_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Health"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Health",
+    "tags": [
+     "health"
+    ]
+   }
+  },
+  "/models": {
+   "get": {
+    "description": "Every model with its topline metrics on the test period.",
+    "operationId": "list_models_models_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ModelSummary"
+         },
+         "title": "Response List Models Models Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Models",
+    "tags": [
+     "models"
+    ]
+   }
+  },
+  "/models/{name}/metrics": {
+   "get": {
+    "description": "PR curve and confusion matrix on the test period. Without a threshold, the model's own is used.",
+    "operationId": "model_metrics_models__name__metrics_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "threshold",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maximum": 1,
+         "minimum": 0,
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Threshold"
+      }
+     },
+     {
+      "in": "query",
+      "name": "view",
+      "required": false,
+      "schema": {
+       "default": "headline",
+       "enum": [
+        "headline",
+        "all"
+       ],
+       "title": "View",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelMetrics"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Model Metrics",
+    "tags": [
+     "models"
+    ]
+   }
+  },
+  "/predict/{name}": {
+   "post": {
+    "description": "Score a transaction against its card's history. The transaction becomes part of that history.",
+    "operationId": "predict_predict__name__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PredictRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Prediction"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Predict",
+    "tags": [
+     "predict"
+    ]
+   }
+  }
+ }
+}
