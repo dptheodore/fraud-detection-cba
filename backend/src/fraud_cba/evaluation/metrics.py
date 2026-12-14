@@ -41,30 +41,37 @@ def threshold_grid(*exact: float) -> npt.NDArray[np.float64]:
 
 
 def threshold_table(
-    scores: Floats, fraud: Bools, amount: Floats, grid: npt.NDArray[np.float64]
+    scores: Floats, fraud: Bools, declined: Bools, amount: Floats, grid: npt.NDArray[np.float64]
 ) -> dict[str, npt.NDArray[np.generic]]:
-    """Confusion counts and dollars at every threshold of the grid. Refunds count as zero dollars."""
+    """Confusion counts and dollars at every threshold of the grid. Refunds count as zero dollars.
+
+    `tp`, `fp`, `fn` and `tn` cover every transaction. Each is also split into `_approved` and
+    `_declined`, and dollars exist only split: money moved on approved transactions alone, so a missed
+    fraud that was declined anyway cost nothing.
+    """
     dollars = np.maximum(amount, 0)
 
-    def at_or_above(keep: Bools) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.float64]]:
-        s = scores[keep].astype(np.float64)
-        order = np.argsort(s)
-        below = np.searchsorted(s[order], grid, side="left")
-        total = np.r_[0.0, np.cumsum(dollars[keep][order])]
-        return len(s) - below, total[-1] - total[below]
+    def split_at(keep: Bools) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.float64], int, float]:
+        """Count and dollars at or above each threshold, then in total."""
+        order = np.argsort(scores[keep])
+        below = np.searchsorted(scores[keep][order].astype(np.float64), grid, side="left")
+        running = np.r_[0.0, np.cumsum(dollars[keep][order])]
+        return len(order) - below, running[-1] - running[below], len(order), float(running[-1])
 
-    tp, caught = at_or_above(fraud)
-    fp, declined = at_or_above(~fraud)
-    return {
-        "threshold": grid,
-        "tp": tp,
-        "fp": fp,
-        "fn": int(fraud.sum()) - tp,
-        "tn": int((~fraud).sum()) - fp,
-        "fraud_caught_usd": caught,
-        "fraud_missed_usd": float(dollars[fraud].sum()) - caught,
-        "legit_flagged_usd": declined,
-    }
+    table: dict[str, npt.NDArray[np.generic]] = {"threshold": grid}
+    counts: dict[str, npt.NDArray[np.int64]] = dict.fromkeys(
+        ("tp", "fp", "fn", "tn"), np.zeros(len(grid), np.int64)
+    )
+    for outcome, rows in (("approved", ~declined), ("declined", declined)):
+        tp, caught, frauds, fraud_usd = split_at(fraud & rows)
+        fp, flagged, legits, _ = split_at(~fraud & rows)
+        for name, part in {"tp": tp, "fp": fp, "fn": frauds - tp, "tn": legits - fp}.items():
+            counts[name] = counts[name] + part
+            table[f"{name}_{outcome}"] = part
+        table[f"fraud_caught_usd_{outcome}"] = caught
+        table[f"fraud_missed_usd_{outcome}"] = fraud_usd - caught
+        table[f"legit_flagged_usd_{outcome}"] = flagged
+    return {**table, **counts}
 
 
 def as_table(columns: dict[str, npt.NDArray[np.generic]], view: str) -> pa.Table:

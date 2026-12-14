@@ -123,6 +123,13 @@ cd backend
 uv run python -m fraud_cba.evaluation.quality_gate               # is any model below its minimum?
 ```
 
+After changing how metrics or threshold tables are computed, rebuild them from the scores the last training runs left in `runs/`. Nothing is trained or scored again:
+
+```bash
+cd backend
+uv run python -m fraud_cba.evaluation.evaluate
+```
+
 Minimums are in `artifacts/minimums.json`. Every trained model needs one, or the check fails.
 
 To score a model with the dataset authors' own script:

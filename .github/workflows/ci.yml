@@ -53,5 +53,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Create .env, as in the README
+        run: echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
       - run: docker compose build
-        env: { POSTGRES_PASSWORD: not-used-by-builds }

@@ -133,6 +133,7 @@ The comparison is deliberately uneven: in V1 only the LSTM can use history. V2 g
 - **Validation has only 266 headline frauds**, so thresholds chosen on it are somewhat noisy.
 - **Train and validation overlap in time.** A fraud wave in early 2018 can touch cards in both, which may make validation slightly optimistic. The test period is strictly later.
 - **Labels are immediate.** Real fraud is often confirmed weeks later; V1 does not model that delay.
+- **Declined transactions count in the metrics, but will not cost anything in V3.** Any transaction with an error code is treated as declined, so no money moved. In the test period that is 25% of headline fraud attempts, but only 2.6% of their dollars. `curve.parquet` keeps approved and declined apart for V3.
 - **The error code is an input**, so the models assume it is known when a transaction is scored.
 
 ## Development

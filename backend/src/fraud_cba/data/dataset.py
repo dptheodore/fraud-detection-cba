@@ -21,6 +21,7 @@ class Labels:
     scenario: npt.NDArray[np.int8]
     amount: npt.NDArray[np.float64]  # dollars
     split: npt.NDArray[np.int8]  # index into SPLITS
+    declined: npt.NDArray[np.bool_]  # has an error or decline code, so no money moved
 
     def rows(self, split: str) -> npt.NDArray[np.int64]:
         return np.flatnonzero(self.split == SPLITS.index(split))
@@ -43,6 +44,7 @@ def labels_from(table: pa.Table) -> Labels:
         scenario=table["scenario_id"].to_numpy().astype(np.int8),
         amount=table["amount"].to_numpy().astype(np.float64),
         split=split_id,
+        declined=np.asarray(table["errors"].cast(pa.string())) != "",
     )
 
 

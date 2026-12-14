@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from fraud_cba.evaluation.evaluate import in_view
+from fraud_cba.evaluation.evaluate import in_view, saved_scores, summarize
 from fraud_cba.evaluation.metrics import (
     correct_for_weight,
     recall_at_ratio,
@@ -33,19 +33,40 @@ def test_exact_recall_is_not_rounded_up():
 
 def test_table_matches_counting_by_hand(scored):
     scores, fraud, amount = scored
+    declined = np.random.default_rng(2).random(len(scores)) < 0.3
     t = threshold_at_recall(scores, fraud, 0.8)
-    table = threshold_table(scores, fraud, amount, threshold_grid(t))
+    table = threshold_table(scores, fraud, declined, amount, threshold_grid(t))
     assert t in table["threshold"]
     dollars = np.maximum(amount, 0)
+    everything = np.ones(len(scores), bool)
     for i in [0, *np.random.default_rng(0).integers(0, len(table["threshold"]), 50), -1]:
         flagged = scores.astype(np.float64) >= table["threshold"][i]
-        assert table["tp"][i] == (flagged & fraud).sum()
-        assert table["fp"][i] == (flagged & ~fraud).sum()
-        assert table["fn"][i] == (~flagged & fraud).sum()
-        assert table["tn"][i] == (~flagged & ~fraud).sum()
-        assert table["fraud_caught_usd"][i] == pytest.approx(dollars[flagged & fraud].sum())
-        assert table["fraud_missed_usd"][i] == pytest.approx(dollars[~flagged & fraud].sum())
-        assert table["legit_flagged_usd"][i] == pytest.approx(dollars[flagged & ~fraud].sum())
+        for suffix, rows in (("", everything), ("_approved", ~declined), ("_declined", declined)):
+            cells = {
+                "tp": flagged & fraud & rows,
+                "fp": flagged & ~fraud & rows,
+                "fn": ~flagged & fraud & rows,
+                "tn": ~flagged & ~fraud & rows,
+            }
+            for name, cell in cells.items():
+                assert table[name + suffix][i] == cell.sum()
+            if suffix:
+                for name, cell in (("fraud_caught", "tp"), ("fraud_missed", "fn"), ("legit_flagged", "fp")):
+                    expected = pytest.approx(dollars[cells[cell]].sum(), abs=1e-6)
+                    assert table[f"{name}_usd{suffix}"][i] == expected
+
+
+def test_declined_means_the_transaction_has_an_error_code(world):
+    errors = world.table["errors"].to_pylist()
+    assert world.labels.declined.tolist() == [e != "" for e in errors]
+    assert world.labels.declined.any()
+
+
+def test_artifacts_can_be_rebuilt_from_saved_scores(world, tmp_path):
+    scores = saved_scores(world.labels, world.artifacts.parent / "scores" / "xgboost")
+    summarize(scores, world.labels, tmp_path)
+    for name in ("metrics.json", "curve.parquet"):
+        assert (tmp_path / name).read_bytes() == (world.artifacts / "xgboost" / name).read_bytes()
 
 
 def test_grid_holds_every_four_decimal_threshold():
