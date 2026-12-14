@@ -11,7 +11,7 @@ x-backend: &backend
 
 services:
   db:
-    image: postgres:17
+    image: postgres:19
     environment:
       POSTGRES_USER: fraud
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fraud}
