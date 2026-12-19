@@ -1,6 +1,8 @@
-"""Load the dataset into Postgres. Run `alembic upgrade head` first.
+"""Load the dataset, and then its engineered features, into Postgres. Run `alembic upgrade head` first.
 
 python -m fraud_cba.data.load
+
+Each step is skipped if it is already done, so on a database loaded by V1 this only adds the features.
 """
 
 import time
@@ -114,5 +116,10 @@ def load_files(engine: Engine, files: Sequence[Path], expected: Expected) -> boo
 
 
 if __name__ == "__main__":
-    loaded = load_files(make_engine(), download(), FULL_DATASET)
-    print("loaded and verified" if loaded else "already loaded, nothing to do")
+    from fraud_cba.data.features import load_features
+
+    engine, files = make_engine(), download()
+    loaded = load_files(engine, files, FULL_DATASET)
+    print("transactions loaded and verified" if loaded else "transactions already loaded")
+    stored = load_features(engine, files)
+    print("features stored and verified" if stored else "features already current")

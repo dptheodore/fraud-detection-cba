@@ -1,0 +1,52 @@
+{
+ "name": "lstm-focal",
+ "feature_set": "raw",
+ "version": "f7528d4c6622",
+ "trained_at": "2026-12-14T19:45:53+00:00",
+ "training_seconds": 26,
+ "device": "cuda",
+ "seed": 0,
+ "fraud_weight": 233.5002477860852,
+ "probability": {
+  "method": "platt",
+  "a": 3.4573055664703705,
+  "b": 1.334892838539498
+ },
+ "feature_version": null,
+ "dataset_revision": "71136b34bbb14fc7b6e96de86f3a8dc9c6d9ef2a",
+ "libraries": {
+  "torch": "2.15.0+cu134",
+  "xgboost-cpu": "3.4.1",
+  "numpy": "2.5.5",
+  "polars": "2.2.0"
+ },
+ "training": {
+  "best_epoch": 2,
+  "log": [
+   {
+    "epoch": 1,
+    "loss": 0.00432104008624182,
+    "validation_pr_auc": 0.35616527396304554
+   },
+   {
+    "epoch": 2,
+    "loss": 0.0014569795785064343,
+    "validation_pr_auc": 0.4874291341943974
+   },
+   {
+    "epoch": 3,
+    "loss": 0.001312307672968459,
+    "validation_pr_auc": 0.45181901364813953
+   },
+   {
+    "epoch": 4,
+    "loss": 0.0012872058593281757,
+    "validation_pr_auc": 0.4679591281471501
+   }
+  ],
+  "batch": 256,
+  "learning_rate": 0.004,
+  "gamma": 2.0,
+  "alpha": 0.5
+ }
+}

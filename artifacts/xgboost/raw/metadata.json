@@ -1,0 +1,25 @@
+{
+ "name": "xgboost",
+ "feature_set": "raw",
+ "version": "f5e3f3718872",
+ "trained_at": "2026-12-14T19:26:58+00:00",
+ "training_seconds": 214,
+ "device": "cpu",
+ "seed": 0,
+ "fraud_weight": 233.5002477860852,
+ "probability": {
+  "method": "prior-correction",
+  "weight": 233.5002477860852
+ },
+ "feature_version": null,
+ "dataset_revision": "71136b34bbb14fc7b6e96de86f3a8dc9c6d9ef2a",
+ "libraries": {
+  "torch": "2.15.0+cu134",
+  "xgboost-cpu": "3.4.1",
+  "numpy": "2.5.5",
+  "polars": "2.2.0"
+ },
+ "training": {
+  "trees": 149
+ }
+}

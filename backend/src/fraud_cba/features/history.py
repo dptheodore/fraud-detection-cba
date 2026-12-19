@@ -14,7 +14,7 @@ NUMERIC = ("amount", "gap", "first")
 @dataclass(frozen=True)
 class Windows:
     ids: npt.NDArray[np.int32]  # [B, L, len(FIELDS)], 0 = padding
-    numeric: npt.NDArray[np.float32]  # [B, L, len(NUMERIC)]
+    numeric: npt.NDArray[np.float32]  # [B, L, len(NUMERIC)], plus the engineered columns if asked for
     length: npt.NDArray[np.int64]  # [B] real steps; the window's last transaction is at length - 1
     rows: npt.NDArray[np.int64]  # [B, L] source row of each step, -1 = padding
 
@@ -25,19 +25,43 @@ class CardHistory:
         starts = np.flatnonzero(encoded.first)
         self.card_start = np.repeat(starts, np.diff(np.r_[starts, len(encoded)]))
 
-    def windows(self, ends: npt.NDArray[np.int64], length: int = WINDOW) -> Windows:
-        """The up to `length` transactions of each card up to and including row `ends`, padded right."""
+    def step_width(self, engineered: bool) -> int:
+        e = self.encoded
+        return len(NUMERIC) + (e.engineered.shape[1] if engineered and e.engineered is not None else 0)
+
+    def step_features(
+        self, engineered: bool, rows: npt.NDArray[np.int64] | slice = slice(None)
+    ) -> npt.NDArray[np.float32]:
+        """The numbers each of `rows` carries: `NUMERIC`, then the engineered columns if `engineered`."""
+        e = self.encoded
+        parts = [e.amount[rows, None], e.gap[rows, None], e.first[rows, None].astype(np.float32)]
+        if engineered:
+            if e.engineered is None:
+                raise ValueError("these rows were encoded without engineered features")
+            parts.append(e.engineered[rows])
+        return np.concatenate(parts, axis=1, dtype=np.float32)
+
+    def window_rows(
+        self, ends: npt.NDArray[np.int64], length: int = WINDOW
+    ) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
+        """Source row of each step of the windows ending at `ends` (-1 = padding), and their lengths.
+
+        The only definition of which rows a window holds: the up to `length` transactions of each
+        card up to and including row `ends`, padded right.
+        """
         begin = np.maximum(self.card_start[ends], ends - length + 1)
         n = ends - begin + 1
         steps = np.arange(length)
-        real = steps < n[:, None]
-        rows = np.where(real, begin[:, None] + steps, -1)
+        return np.where(steps < n[:, None], begin[:, None] + steps, -1), n
+
+    def windows(self, ends: npt.NDArray[np.int64], length: int = WINDOW, engineered: bool = False) -> Windows:
+        rows, n = self.window_rows(ends, length)
+        real = rows >= 0
         flat = rows[real]
-        e = self.encoded
         ids = np.zeros((len(ends), length, len(FIELDS)), np.int32)
-        ids[real] = e.ids[flat]
-        numeric = np.zeros((len(ends), length, len(NUMERIC)), np.float32)
-        numeric[real] = np.stack([e.amount[flat], e.gap[flat], e.first[flat]], axis=1)
+        ids[real] = self.encoded.ids[flat]
+        numeric = np.zeros((len(ends), length, self.step_width(engineered)), np.float32)
+        numeric[real] = self.step_features(engineered, flat)
         return Windows(ids, numeric, n, rows)
 
     def training_ends(

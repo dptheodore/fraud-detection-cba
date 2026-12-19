@@ -9,15 +9,16 @@ import numpy.typing as npt
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from fraud_cba.api.schemas import Confusion, CurvePoint, ModelMetrics, Topline
-from fraud_cba.constants import VIEWS, ModelName, View
+from fraud_cba.api.schemas import Confusion, CurvePoint, FeatureComparison, ModelMetrics, Topline
+from fraud_cba.constants import VIEWS, FeatureSet, ModelName, View
 
 PLOT_POINTS = 400
 
 
 class Evaluation:
-    def __init__(self, name: ModelName, folder: Path):
+    def __init__(self, name: ModelName, feature_set: FeatureSet, folder: Path):
         self.name: ModelName = name
+        self.feature_set: FeatureSet = feature_set
         metrics: dict[str, Any] = json.loads((folder / "metrics.json").read_text())
         self.threshold: float = metrics["threshold"]
         self.target_recall: float = metrics["target_recall"]
@@ -47,7 +48,7 @@ class Evaluation:
             for i in keep
         ]
 
-    def at(self, threshold: float | None, view: View) -> ModelMetrics:
+    def at(self, threshold: float | None, view: View, comparison: FeatureComparison) -> ModelMetrics:
         curve = self._curves[view]
         wanted = self.threshold if threshold is None else threshold
         i = int(np.abs(curve["threshold"] - wanted).argmin())
@@ -55,6 +56,7 @@ class Evaluation:
         topline = self.topline[view]
         return ModelMetrics(
             name=self.name,
+            feature_set=self.feature_set,
             view=view,
             operating_threshold=self.threshold,
             threshold_used=float(curve["threshold"][i]),
@@ -64,4 +66,5 @@ class Evaluation:
             recall=tp / (tp + fn),
             confusion=Confusion(true_positives=tp, false_positives=fp, false_negatives=fn, true_negatives=tn),
             pr_curve=self._plots[view],
+            raw_vs_engineered=comparison,
         )

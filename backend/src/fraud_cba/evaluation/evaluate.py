@@ -2,8 +2,8 @@
 
 python -m fraud_cba.evaluation.evaluate
 
-rebuilds metrics.json and curve.parquet of every trained model from the scores its training run left in
-runs/, without scoring or training anything again.
+rebuilds metrics.json and curve.parquet of every trained variant from the scores its training run left
+in runs/<model>/<feature set>/, without scoring or training anything again.
 """
 
 import json
@@ -16,7 +16,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from fraud_cba.config import REPO_ROOT, settings
-from fraud_cba.constants import MODEL_NAMES, TARGET_RECALL, VIEWS
+from fraud_cba.constants import TARGET_RECALL, VARIANTS, VIEWS
 from fraud_cba.data.dataset import Labels, load
 from fraud_cba.evaluation.metrics import (
     as_table,
@@ -95,11 +95,11 @@ def summarize(scores: dict[str, npt.NDArray[np.float32]], labels: Labels, folder
 
 def main() -> None:
     _, _, labels = load()
-    for name in MODEL_NAMES:
-        folder = settings.artifacts_dir / name
+    for name, feature_set in VARIANTS:
+        folder = settings.artifacts_dir / name / feature_set
         if (folder / "metadata.json").exists():
-            summarize(saved_scores(labels, REPO_ROOT / "runs" / name), labels, folder)
-            print(f"{name}: rebuilt")
+            summarize(saved_scores(labels, REPO_ROOT / "runs" / name / feature_set), labels, folder)
+            print(f"{name} / {feature_set}: rebuilt")
 
 
 if __name__ == "__main__":

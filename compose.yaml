@@ -1,7 +1,7 @@
 # Needs POSTGRES_PASSWORD in .env (see .env.example).
 #
 # docker compose up                                  start everything
-# docker compose --profile load run --rm loader      load the 24.9M transactions (once)
+# docker compose --profile load run --rm loader      load the 24.9M transactions and their features (once)
 
 x-backend: &backend
   image: fraud-cba-api

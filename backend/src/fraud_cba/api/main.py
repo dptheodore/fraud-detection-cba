@@ -8,9 +8,11 @@ from sqlalchemy import Engine, text
 
 from fraud_cba.api.routes import models, predict
 from fraud_cba.api.schemas import Health
+from fraud_cba.api.scoring import features_status
 from fraud_cba.api.state import AppState, State
 from fraud_cba.config import settings
 from fraud_cba.db import make_engine
+from fraud_cba.features.engineered import FEATURE_VERSION
 
 
 def create_app(engine: Engine | None = None, artifacts: Path | None = None) -> FastAPI:
@@ -21,7 +23,7 @@ def create_app(engine: Engine | None = None, artifacts: Path | None = None) -> F
         yield
         app.state.loaded.engine.dispose()
 
-    app = FastAPI(title="Fraud-Detection-CBA", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Fraud-Detection-CBA", version="0.2.0", lifespan=lifespan)
     app.include_router(models.router)
     app.include_router(predict.router)
 
@@ -29,7 +31,8 @@ def create_app(engine: Engine | None = None, artifacts: Path | None = None) -> F
     def health(state: AppState) -> Health:
         with state.engine.connect() as connection:
             connection.execute(text("SELECT 1"))
-        return Health(status="ok")
+            features = features_status(connection)
+        return Health(status="ok", features=features, feature_version=FEATURE_VERSION)
 
     return app
 

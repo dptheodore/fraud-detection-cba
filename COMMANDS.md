@@ -9,8 +9,10 @@ First time:
 ```bash
 echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env    # a password for the database; git ignores this file
 docker compose up -d --build                     # build and start everything
-docker compose --profile load run --rm loader    # load the 24.9M transactions (once)
+docker compose --profile load run --rm loader    # load the 24.9M transactions and their engineered features (once)
 ```
+
+On a database loaded by V1, run the loader again: it skips the transactions and only adds the features.
 
 After that:
 
@@ -45,12 +47,14 @@ docker compose up -d
 ## Use the API
 
 ```bash
-curl -s localhost:8000/health
+curl -s localhost:8000/health                    # also says whether engineered features are loaded
 curl -s localhost:8000/models
+curl -s localhost:8000/compare                   # every model's PR-AUC, raw against engineered
+curl -s "localhost:8000/compare?view=all"
 
-# PR curve and confusion matrix: at the model's own threshold, then at one you choose
+# PR curve, confusion matrix and raw-vs-engineered toplines: at the variant's own threshold, then at one you choose
 curl -s localhost:8000/models/xgboost/metrics
-curl -s "localhost:8000/models/xgboost/metrics?threshold=0.5&view=all"
+curl -s "localhost:8000/models/xgboost/metrics?feature_set=raw&threshold=0.5&view=all"
 ```
 
 Score a transaction. It is saved and becomes part of the card's history:
@@ -63,9 +67,11 @@ curl -s localhost:8000/predict/xgboost -H 'Content-Type: application/json' -d '{
 }'
 ```
 
-- Models: `logistic-regression`, `xgboost`, `lstm`. Until a model is trained, its endpoints return 503.
+- Models: `logistic-regression`, `xgboost`, `lstm`, `lstm-focal`. Until a variant is trained, its endpoints return 503.
+- Feature sets: `engineered` (default) or `raw`, as `?feature_set=` on `/models/{name}/metrics` and `/predict/{name}`.
 - Views: `headline` (default) or `all`.
-- To score the same transaction with another model, add the `transaction_id` from the first answer to the request.
+- To score the same transaction with another model or feature set, add the `transaction_id` from the first answer to the request.
+- Engineered variants return 503 until the loader has stored the features, or if they were stored by other feature code.
 
 ## Look in the database
 
@@ -81,34 +87,64 @@ SELECT split, count(*), count(*) FILTER (WHERE is_fraud) AS fraud FROM transacti
 SELECT timestamp, amount, use_chip, merchant_city, errors, is_fraud
 FROM transactions WHERE card = 0 ORDER BY timestamp DESC, row_id DESC LIMIT 20;
 
+-- A card's latest transactions with their engineered features
+SELECT t.timestamp, t.amount, f.count_1h, f.sum_24h, f.velocity_ratio, f.median_30d
+FROM transactions t JOIN transaction_features f USING (row_id)
+WHERE t.card = 0 ORDER BY t.timestamp DESC, t.row_id DESC LIMIT 20;
+
+-- Which feature code filled transaction_features
+SELECT * FROM feature_meta;
+
 -- What has been scored through the API
-SELECT t.card, t.timestamp, t.amount, p.model_name, p.score
+SELECT t.card, t.timestamp, t.amount, p.model_name, p.feature_set, p.score
 FROM predictions p JOIN scored_transactions t USING (transaction_id)
 ORDER BY p.created_at DESC LIMIT 10;
+```
+
+Check that the stored features still match the feature code, by recomputing a sample of cards:
+
+```bash
+docker compose run --rm api python -m fraud_cba.data.features verify --sample 2000
 ```
 
 Forget everything scored through the API. The dataset's rows are not touched:
 
 ```bash
-docker compose exec db psql -U fraud -c "TRUNCATE predictions, scored_transactions"
+docker compose exec db psql -U fraud -c "TRUNCATE predictions, scored_transactions"   # their features go with them
 ```
 
 ## Train the models
 
-Training runs on your machine, not in Docker, and does not need the database. It downloads the dataset to `data/` the first time.
+Training runs on your machine, not in Docker, and does not need the database. It downloads the dataset to `data/` the first time, and computes the engineered features once (about 20 seconds), caching them in `data/features/`. It needs about 11 GB of free memory.
 
 ```bash
 cd backend
-uv sync                                                          # once
-uv run python -m fraud_cba.training.train logistic-regression    # under a minute
-uv run python -m fraud_cba.training.train xgboost                # about 4 minutes
-uv run python -m fraud_cba.training.lstm_pilot                   # optional: does it converge, and how long will it take?
-uv run python -m fraud_cba.training.train lstm                   # about 45 minutes, test scoring included
+uv sync                                                                  # once
+uv run python -m fraud_cba.training.train all                            # all 8 variants
+uv run python -m fraud_cba.training.train xgboost                        # one model, both feature sets
+uv run python -m fraud_cba.training.train lstm --features engineered     # one variant
+uv run python -m fraud_cba.training.lstm_pilot --features engineered     # optional: does it converge, and how fast?
+uv run python -m fraud_cba.training.lstm_pilot --model lstm-focal --gammas 1 2 --alphas balanced 0.5
 ```
 
-Times are for a Ryzen 7 PRO 6850U laptop.
+| Variant | Raw | Engineered |
+|---|---:|---:|
+| Logistic regression (CPU) | under a minute | about a minute |
+| XGBoost (CPU) | about 4 minutes | about 10 minutes |
+| Each LSTM, on an RTX 4070 | under a minute | about a minute |
+| Each LSTM, on a laptop CPU | about 40 minutes | longer |
 
-Training **replaces** that model's files in `artifacts/<model>/`. To start using the new model:
+The LSTMs use an NVIDIA GPU if PyTorch can see one. The default install is CPU-only, so for a GPU, use a second environment with the CUDA build. Keep it separate, so the CPU environment that tests and Docker use stays as it is:
+
+```bash
+cd backend
+export UV_PROJECT_ENVIRONMENT=.venv-cuda
+uv sync --no-group cpu --group cu134                                     # once: CUDA 13.4 build of PyTorch
+uv run --no-sync python -m fraud_cba.training.train all
+unset UV_PROJECT_ENVIRONMENT
+```
+
+Training **replaces** that variant's files in `artifacts/<model>/<feature set>/`. To start using the new model:
 
 ```bash
 docker compose up -d --build
@@ -117,10 +153,10 @@ docker compose up -d --build
 ### Check the results
 
 ```bash
-cat artifacts/xgboost/metrics.json                               # metrics for both splits and views
+cat artifacts/xgboost/engineered/metrics.json                    # metrics for both splits and views
 
 cd backend
-uv run python -m fraud_cba.evaluation.quality_gate               # is any model below its minimum?
+uv run python -m fraud_cba.evaluation.quality_gate               # is any variant below its minimum? (about 2 minutes)
 ```
 
 After changing how metrics or threshold tables are computed, rebuild them from the scores the last training runs left in `runs/`. Nothing is trained or scored again:
@@ -130,7 +166,7 @@ cd backend
 uv run python -m fraud_cba.evaluation.evaluate
 ```
 
-Minimums are in `artifacts/minimums.json`. Every trained model needs one, or the check fails.
+Minimums are in `artifacts/minimums.json`, per model and feature set, at about 90% of each variant's validation PR-AUC. Every trained variant needs one, or the check fails.
 
 To score a model with the dataset authors' own script:
 
@@ -138,7 +174,7 @@ To score a model with the dataset authors' own script:
 git clone https://github.com/Toloka/CardHistory-Fraud ../CardHistory-Fraud
 cd backend
 uv run python ../../CardHistory-Fraud/evaluate.py --data ../data/raw \
-  --scores ../runs/xgboost/test.parquet --dev-scores ../runs/xgboost/validation.parquet
+  --scores ../runs/xgboost/engineered/test.parquet --dev-scores ../runs/xgboost/engineered/validation.parquet
 ```
 
 ## Develop

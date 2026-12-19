@@ -63,10 +63,12 @@ def test_declined_means_the_transaction_has_an_error_code(world):
 
 
 def test_artifacts_can_be_rebuilt_from_saved_scores(world, tmp_path):
-    scores = saved_scores(world.labels, world.artifacts.parent / "scores" / "xgboost")
+    scores = saved_scores(world.labels, world.artifacts.parent / "scores" / "xgboost" / "engineered")
     summarize(scores, world.labels, tmp_path)
     for name in ("metrics.json", "curve.parquet"):
-        assert (tmp_path / name).read_bytes() == (world.artifacts / "xgboost" / name).read_bytes()
+        assert (tmp_path / name).read_bytes() == (
+            world.artifacts / "xgboost" / "engineered" / name
+        ).read_bytes()
 
 
 def test_grid_holds_every_four_decimal_threshold():
@@ -100,3 +102,25 @@ def test_headline_view_drops_easy_fraud_and_keeps_all_legit(world):
     assert set(labels.scenario[rows][keep & labels.fraud[rows]]) <= {3, 4, 8}
     assert set(labels.scenario[rows][~keep]) <= {1, 13}
     assert in_view(labels, rows, "all").all()
+
+
+def test_platt_keeps_order_and_calibrates():
+    from fraud_cba.evaluation.metrics import fit_platt, to_probability
+
+    rng = np.random.default_rng(0)
+    fraud = rng.random(20_000) < 0.05
+    # scores that overstate fraud the way a weighted loss does
+    scores = np.clip(np.where(fraud, rng.beta(6, 2, len(fraud)), rng.beta(2, 4, len(fraud))), 1e-4, 1 - 1e-4)
+    spec = {"method": "platt", **fit_platt(scores, fraud)}
+    probability = np.array([to_probability(float(s), spec) for s in scores[:2000]])
+    assert np.all(np.diff(probability[np.argsort(scores[:2000])]) >= -1e-12)
+    assert probability.mean() == pytest.approx(fraud[:2000].mean(), abs=0.02)
+
+
+def test_prior_correction_is_the_weight_undone():
+    from fraud_cba.evaluation.metrics import correct_for_weight, to_probability
+
+    spec = {"method": "prior-correction", "weight": 233.0}
+    assert to_probability(0.5, spec) == correct_for_weight(0.5, 233.0) == pytest.approx(1 / 234)
+    with pytest.raises(ValueError, match="unknown"):
+        to_probability(0.5, {"method": "magic"})

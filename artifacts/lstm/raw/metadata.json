@@ -1,0 +1,59 @@
+{
+ "name": "lstm",
+ "feature_set": "raw",
+ "version": "a68fa722b565",
+ "trained_at": "2026-12-14T19:43:15+00:00",
+ "training_seconds": 38,
+ "device": "cuda",
+ "seed": 0,
+ "fraud_weight": 233.5002477860852,
+ "probability": {
+  "method": "prior-correction",
+  "weight": 233.5002477860852
+ },
+ "feature_version": null,
+ "dataset_revision": "71136b34bbb14fc7b6e96de86f3a8dc9c6d9ef2a",
+ "libraries": {
+  "torch": "2.15.0+cu134",
+  "xgboost-cpu": "3.4.1",
+  "numpy": "2.5.5",
+  "polars": "2.2.0"
+ },
+ "training": {
+  "best_epoch": 4,
+  "log": [
+   {
+    "epoch": 1,
+    "loss": 0.4820482589417335,
+    "validation_pr_auc": 0.5341696523645165
+   },
+   {
+    "epoch": 2,
+    "loss": 0.2547860080771374,
+    "validation_pr_auc": 0.5768335617239903
+   },
+   {
+    "epoch": 3,
+    "loss": 0.16716592074795203,
+    "validation_pr_auc": 0.5729009513494313
+   },
+   {
+    "epoch": 4,
+    "loss": 0.11194764593841904,
+    "validation_pr_auc": 0.5902701353998652
+   },
+   {
+    "epoch": 5,
+    "loss": 0.07669035262343558,
+    "validation_pr_auc": 0.5769010515715601
+   },
+   {
+    "epoch": 6,
+    "loss": 0.053999715096627675,
+    "validation_pr_auc": 0.5895377344570373
+   }
+  ],
+  "batch": 256,
+  "learning_rate": 0.004
+ }
+}

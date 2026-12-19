@@ -43,6 +43,8 @@ class Encoded:
     gap: npt.NDArray[np.float32]  # standardized log seconds since the card's previous row, 0 if none
     first: npt.NDArray[np.bool_]  # the card's first row
     card: npt.NDArray[np.int64]
+    # [N, len(ENGINEERED_COLUMNS)], scaled; None when no model being run needs them
+    engineered: npt.NDArray[np.float32] | None = None
 
     def __len__(self) -> int:
         return len(self.card)

@@ -8,18 +8,29 @@ dependencies = [
     "alembic",
     "fastapi",
     "numpy",
+    "polars>=2.2.0",
     "psycopg[binary]",
     "pyarrow",
     "pydantic-settings",
     "scikit-learn",
     "sqlalchemy",
-    "torch",
     "uvicorn",
     "xgboost-cpu",
 ]
 
 [dependency-groups]
-dev = ["httpx", "pre-commit", "pyright", "pytest", "ruff"]
+dev = [
+    "httpx",
+    "matplotlib>=3.11.2",
+    "pre-commit",
+    "pyright",
+    "pytest",
+    "ruff",
+]
+# torch comes in one of two builds. CPU is the default, and the only one Docker and CI use. To train the
+# LSTMs on an NVIDIA GPU: uv sync --no-group cpu --group cu134
+cpu = ["torch"]
+cu134 = ["torch"]
 
 [build-system]
 requires = ["hatchling"]
@@ -28,14 +39,24 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/fraud_cba"]
 
-# CPU wheels keep the image and the lockfile small. To train on a GPU, install a CUDA build of
-# torch into the virtualenv; the training code picks it up by itself.
+[tool.uv]
+default-groups = ["dev", "cpu"]
+conflicts = [[{ group = "cpu" }, { group = "cu134" }]]
+
 [tool.uv.sources]
-torch = { index = "pytorch-cpu" }
+torch = [
+    { index = "pytorch-cpu", group = "cpu" },
+    { index = "pytorch-cu134", group = "cu134" },
+]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu134"
+url = "https://download.pytorch.org/whl/cu134"
 explicit = true
 
 [tool.ruff]

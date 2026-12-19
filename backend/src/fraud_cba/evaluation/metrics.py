@@ -1,5 +1,7 @@
 """Metrics on scores in [0, 1]. A transaction is flagged when its score is at or above the threshold."""
 
+from typing import Any
+
 import numpy as np
 import numpy.typing as npt
 import pyarrow as pa
@@ -82,3 +84,31 @@ def as_table(columns: dict[str, npt.NDArray[np.generic]], view: str) -> pa.Table
 def correct_for_weight(score: float, weight: float) -> float:
     """Undo the loss weight: a model trained with fraud counted `weight` times overstates its odds by it."""
     return score / (score + weight * (1 - score))
+
+
+def _logit(score: Floats) -> npt.NDArray[np.float64]:
+    p = np.clip(np.asarray(score, np.float64), 1e-7, 1 - 1e-7)
+    return np.log(p / (1 - p))
+
+
+def fit_platt(scores: Floats, fraud: Bools) -> dict[str, float]:
+    """`a`, `b` such that sigmoid(a * logit(score) + b) is a calibrated fraud probability.
+
+    For models whose loss cannot be undone by `correct_for_weight`, such as focal loss. It keeps the
+    order of scores, so thresholds and every metric are unchanged.
+    """
+    from sklearn.linear_model import LogisticRegression
+
+    x = _logit(scores)[:, None]
+    fit = LogisticRegression(alpha=1e-6, max_iter=1000).fit(x, fraud.astype(int))
+    return {"a": float(fit.coef_[0, 0]), "b": float(fit.intercept_[0])}
+
+
+def to_probability(score: float, spec: dict[str, Any]) -> float:
+    """Turn a model's score into a fraud probability, as its training run recorded how to."""
+    if spec["method"] == "prior-correction":
+        return correct_for_weight(score, spec["weight"])
+    if spec["method"] == "platt":
+        z = spec["a"] * float(_logit(np.array([score]))[0]) + spec["b"]
+        return float(1 / (1 + np.exp(-z)))
+    raise ValueError(f"unknown probability method {spec['method']!r}")

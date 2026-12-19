@@ -1,7 +1,8 @@
 """XGBoost on the current transaction.
 
 Ids rank values by how common they are in training, so the fields with thousands of values (merchant,
-city) go in as plain numbers; the small ones are split as categories.
+city) go in as plain numbers; the small ones are split as categories. Engineered features go in as
+numbers.
 """
 
 from pathlib import Path
@@ -11,15 +12,19 @@ import numpy as np
 import numpy.typing as npt
 import xgboost as xgb
 
+from fraud_cba.constants import FeatureSet
 from fraud_cba.data.dataset import Labels
 from fraud_cba.evaluation.metrics import pr_auc
 from fraud_cba.features.encode import FIELDS, Encoder
+from fraud_cba.features.engineered import ENGINEERED_COLUMNS
 from fraud_cba.features.history import CardHistory
 from fraud_cba.models.base import Scores, fraud_weight
 
 ORDERED = ("merchant", "city", "hour")
-FEATURES = [*FIELDS, "amount"]
-TYPES = ["q" if f in (*ORDERED, "amount") else "c" for f in FEATURES]
+RAW = [*FIELDS, "amount"]
+RAW_TYPES = ["q" if f in (*ORDERED, "amount") else "c" for f in RAW]
+FEATURES = {"raw": RAW, "engineered": [*RAW, *ENGINEERED_COLUMNS]}
+TYPES = {"raw": RAW_TYPES, "engineered": [*RAW_TYPES, *("q" for _ in ENGINEERED_COLUMNS)]}
 PARAMS = {
     "objective": "binary:logistic",
     "tree_method": "hist",
@@ -39,16 +44,22 @@ def _headline_pr_auc(predictions: npt.NDArray[np.float32], data: xgb.DMatrix) ->
 
 
 class XGBoostModel:
-    def __init__(self, encoder: Encoder, seed: int = 0):
+    def __init__(self, encoder: Encoder, feature_set: FeatureSet = "raw", seed: int = 0):
         self.seed = seed
+        self.feature_set: FeatureSet = feature_set
+        self.names = FEATURES[feature_set]
+        self.types = TYPES[feature_set]
         self.booster = xgb.Booster()
 
-    @staticmethod
-    def _features(history: CardHistory, rows: npt.NDArray[np.int64]) -> npt.NDArray[np.float32]:
+    def _features(self, history: CardHistory, rows: npt.NDArray[np.int64]) -> npt.NDArray[np.float32]:
         e = history.encoded
-        x = np.empty((len(rows), len(FEATURES)), np.float32)
-        x[:, :-1] = e.ids[rows]
-        x[:, -1] = e.amount[rows]
+        x = np.empty((len(rows), len(self.names)), np.float32)
+        x[:, : len(FIELDS)] = e.ids[rows]
+        x[:, len(FIELDS)] = e.amount[rows]
+        if self.feature_set == "engineered":
+            if e.engineered is None:
+                raise ValueError("these rows were encoded without engineered features")
+            x[:, len(RAW) :] = e.engineered[rows]
         return x
 
     def fit(self, history: CardHistory, labels: Labels) -> dict[str, object]:
@@ -56,8 +67,8 @@ class XGBoostModel:
             return xgb.QuantileDMatrix(
                 self._features(history, rows),
                 labels.fraud[rows],
-                feature_names=FEATURES,
-                feature_types=TYPES,
+                feature_names=self.names,
+                feature_types=self.types,
                 enable_categorical=True,
                 ref=ref,
             )
@@ -82,8 +93,8 @@ class XGBoostModel:
     def score(self, history: CardHistory, rows: npt.NDArray[np.int64]) -> Scores:
         data = xgb.DMatrix(
             self._features(history, rows),
-            feature_names=FEATURES,
-            feature_types=TYPES,
+            feature_names=self.names,
+            feature_types=self.types,
             enable_categorical=True,
         )
         return self.booster.predict(data)
@@ -92,7 +103,7 @@ class XGBoostModel:
         self.booster.save_model(folder / "weights.ubj")
 
     @classmethod
-    def load(cls, folder: Path, encoder: Encoder) -> Self:
-        model = cls(encoder)
+    def load(cls, folder: Path, encoder: Encoder, feature_set: FeatureSet = "raw") -> Self:
+        model = cls(encoder, feature_set)
         model.booster.load_model(folder / "weights.ubj")
         return model

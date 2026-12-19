@@ -1,5 +1,18 @@
 {
- "logistic-regression": 0.226,
- "xgboost": 0.404,
- "lstm": 0.535
+ "logistic-regression": {
+  "raw": 0.225,
+  "engineered": 0.235
+ },
+ "xgboost": {
+  "raw": 0.404,
+  "engineered": 0.508
+ },
+ "lstm": {
+  "raw": 0.531,
+  "engineered": 0.547
+ },
+ "lstm-focal": {
+  "raw": 0.438,
+  "engineered": 0.478
+ }
 }

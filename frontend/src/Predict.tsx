@@ -1,6 +1,18 @@
 import { type FormEvent, useState } from "react";
-import { type ModelName, type ModelSummary, predict, type Prediction, type PredictRequest } from "./api";
-import { LABELS, percent, threshold } from "./format";
+import {
+  FEATURE_SETS,
+  type FeatureSet,
+  isTrained,
+  type ModelName,
+  type ModelSummary,
+  predict,
+  type Prediction,
+  type PredictRequest,
+} from "./api";
+import { FEATURE_LABELS, LABELS, percent, threshold } from "./format";
+
+type Variant = { name: ModelName; featureSet: FeatureSet };
+const variantId = (v: Variant) => `${v.name}:${v.featureSet}`;
 
 // Everything is text while it is being edited. Merchant ids stay text: they do not fit in a JS number.
 const FIELDS = {
@@ -46,9 +58,11 @@ export function toRequest(form: Form): PredictRequest {
 }
 
 export function Predict({ models }: { models: ModelSummary[] }) {
-  const trained = models.filter((m) => m.status === "trained").map((m) => m.name);
+  const trained: Variant[] = models.flatMap((m) =>
+    FEATURE_SETS.filter((f) => isTrained(m, f)).map((featureSet) => ({ name: m.name, featureSet })),
+  );
   const [form, setForm] = useState<Form>(USUAL);
-  const [choice, setChoice] = useState<ModelName | "all">("all");
+  const [choice, setChoice] = useState<string>("all");
   const [results, setResults] = useState<Prediction[]>([]);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -60,9 +74,11 @@ export function Predict({ models }: { models: ModelSummary[] }) {
     setResults([]);
     try {
       const answers: Prediction[] = [];
-      for (const name of choice === "all" ? trained : [choice]) {
+      for (const v of choice === "all" ? trained : trained.filter((t) => variantId(t) === choice)) {
         // The first answer's id tells the server that the rest are the same transaction.
-        answers.push(await predict(name, { ...toRequest(form), transaction_id: answers[0]?.transaction_id }));
+        answers.push(
+          await predict(v.name, v.featureSet, { ...toRequest(form), transaction_id: answers[0]?.transaction_id }),
+        );
       }
       setResults(answers);
     } catch (e) {
@@ -118,11 +134,11 @@ export function Predict({ models }: { models: ModelSummary[] }) {
           })}
           <label>
             Model
-            <select value={choice} onChange={(e) => setChoice(e.target.value as ModelName | "all")}>
-              <option value="all">All trained models</option>
-              {trained.map((n) => (
-                <option key={n} value={n}>
-                  {LABELS[n]}
+            <select value={choice} onChange={(e) => setChoice(e.target.value)}>
+              <option value="all">All trained models, both feature sets</option>
+              {trained.map((v) => (
+                <option key={variantId(v)} value={variantId(v)}>
+                  {LABELS[v.name]}, {FEATURE_LABELS[v.featureSet]}
                 </option>
               ))}
             </select>
@@ -139,13 +155,14 @@ export function Predict({ models }: { models: ModelSummary[] }) {
           <p>
             {first.is_first_transaction
               ? "This is the card's first transaction, so there is no history to compare it with."
-              : `Earlier transactions available for this card: ${first.history_length}${first.history_length === 127 ? " (the most a model can use)" : ""}. Only the LSTM uses them in this version.`}
+              : `Earlier transactions available for this card: ${first.history_length}${first.history_length === 127 ? " (the most an LSTM looks at)" : ""}. The LSTMs read them directly; with engineered features every model also sees counts, spend and amount statistics from the card's last 30 days.`}
           </p>
           <div className="scroll">
             <table>
               <thead>
                 <tr>
                   <th>Model</th>
+                  <th>Features</th>
                   <th>Decision</th>
                   <th className="num">Fraud probability</th>
                   <th className="num">Score</th>
@@ -154,8 +171,9 @@ export function Predict({ models }: { models: ModelSummary[] }) {
               </thead>
               <tbody>
                 {results.map((r) => (
-                  <tr key={r.model}>
+                  <tr key={`${r.model}:${r.feature_set}`}>
                     <th scope="row">{LABELS[r.model]}</th>
+                    <td>{r.feature_set}</td>
                     <td>{r.is_flagged ? <strong>⚠ Flagged</strong> : "✓ Let through"}</td>
                     <td className="num">{percent(r.fraud_probability)}</td>
                     <td className="num">{threshold(r.score)}</td>
@@ -167,7 +185,8 @@ export function Predict({ models }: { models: ModelSummary[] }) {
           </div>
           <p className="muted">
             The decision compares the score with the threshold. Training counts each fraud many times over, which inflates
-            the score; the fraud probability has that undone.
+            the score; the fraud probability has that undone. Focal loss does not inflate scores in a way that can be
+            undone, so that model's probability is calibrated on earlier data instead.
           </p>
         </div>
       )}

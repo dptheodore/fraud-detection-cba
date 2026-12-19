@@ -1,5 +1,6 @@
 """The dataset as arrays for training and evaluation, read from the verified parquet files."""
 
+import dataclasses
 from dataclasses import dataclass
 
 import numpy as np
@@ -8,9 +9,16 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.dataset as ds
 
+from fraud_cba.config import settings
 from fraud_cba.constants import HEADLINE_SCENARIOS, TOTAL_ROWS
 from fraud_cba.data.download import download
-from fraud_cba.features.encode import INPUT_COLUMNS, Encoded, Encoder
+from fraud_cba.features.encode import INPUT_COLUMNS, Encoded, Encoder, _seconds
+from fraud_cba.features.engineered import (
+    ENGINEERED_COLUMNS,
+    FEATURE_VERSION,
+    FeatureScaler,
+    compute_in_chunks,
+)
 
 SPLITS = ("train", "validation", "test")
 
@@ -57,3 +65,39 @@ def load(encoder: Encoder | None = None) -> tuple[Encoder, Encoded, Labels]:
     labels = labels_from(table)
     encoder = encoder or Encoder.fit(table, labels.split == SPLITS.index("train"))
     return encoder, encoder.encode(table), labels
+
+
+def engineered_features() -> npt.NDArray[np.float32]:
+    """Unscaled engineered features of every row, computed once per FEATURE_VERSION and cached."""
+    cache = settings.data_dir / "features" / f"{FEATURE_VERSION}.npy"
+    if cache.exists():
+        features = np.load(cache)
+        if features.shape == (TOTAL_ROWS, len(ENGINEERED_COLUMNS)):
+            return features
+    table = ds.dataset(download(), format="parquet").to_table(
+        columns=["row_id", "card", "timestamp", "amount"]
+    )
+    if not np.array_equal(table["row_id"].to_numpy(), np.arange(TOTAL_ROWS)):
+        raise ValueError("rows are missing or out of order")
+    print("computing engineered features", flush=True)
+    features = compute_in_chunks(
+        table["card"].to_numpy().astype(np.int64),
+        _seconds(table),
+        table["amount"].to_numpy().astype(np.float64),
+    )
+    del table
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    partial = cache.with_suffix(".partial.npy")
+    np.save(partial, features)
+    partial.replace(cache)
+    return features
+
+
+def with_engineered(
+    encoded: Encoded, labels: Labels, scaler: FeatureScaler | None = None
+) -> tuple[Encoded, FeatureScaler]:
+    """`encoded` with scaled engineered features, and the scaler, fitted on train rows unless given."""
+    features = engineered_features()
+    scaler = scaler or FeatureScaler.fit(features, labels.split == SPLITS.index("train"))
+    scaler.transform_in_place(features)
+    return dataclasses.replace(encoded, engineered=features), scaler

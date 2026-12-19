@@ -1,6 +1,85 @@
 {
  "components": {
   "schemas": {
+   "CompareRow": {
+    "properties": {
+     "engineered": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Topline"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "model": {
+      "enum": [
+       "logistic-regression",
+       "xgboost",
+       "lstm",
+       "lstm-focal"
+      ],
+      "title": "Model",
+      "type": "string"
+     },
+     "pr_auc_change": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Engineered minus raw; null unless both trained",
+      "title": "Pr Auc Change"
+     },
+     "raw": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Topline"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "raw",
+     "engineered",
+     "pr_auc_change",
+     "model"
+    ],
+    "title": "CompareRow",
+    "type": "object"
+   },
+   "Comparison": {
+    "properties": {
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/CompareRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "view": {
+      "enum": [
+       "headline",
+       "all"
+      ],
+      "title": "View",
+      "type": "string"
+     }
+    },
+    "required": [
+     "view",
+     "rows"
+    ],
+    "title": "Comparison",
+    "type": "object"
+   },
    "Confusion": {
     "properties": {
      "false_negatives": {
@@ -52,6 +131,50 @@
     "title": "CurvePoint",
     "type": "object"
    },
+   "FeatureComparison": {
+    "description": "One model on raw and on engineered features, in one view of the test period.",
+    "properties": {
+     "engineered": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Topline"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "pr_auc_change": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Engineered minus raw; null unless both trained",
+      "title": "Pr Auc Change"
+     },
+     "raw": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Topline"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "raw",
+     "engineered",
+     "pr_auc_change"
+    ],
+    "title": "FeatureComparison",
+    "type": "object"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -67,6 +190,20 @@
    },
    "Health": {
     "properties": {
+     "feature_version": {
+      "title": "Feature Version",
+      "type": "string"
+     },
+     "features": {
+      "description": "Whether engineered features are loaded, by the feature code this API runs",
+      "enum": [
+       "current",
+       "missing",
+       "stale"
+      ],
+      "title": "Features",
+      "type": "string"
+     },
      "status": {
       "const": "ok",
       "title": "Status",
@@ -74,15 +211,79 @@
      }
     },
     "required": [
-     "status"
+     "status",
+     "features",
+     "feature_version"
     ],
     "title": "Health",
+    "type": "object"
+   },
+   "Loss": {
+    "description": "How the variant was trained to tell fraud from legit.",
+    "properties": {
+     "alpha": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Focal loss: weight of fraud; legit rows get 1 - alpha",
+      "title": "Alpha"
+     },
+     "fraud_weight": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Weighted cross-entropy: how many times each fraud counts",
+      "title": "Fraud Weight"
+     },
+     "gamma": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Focal loss: how much confident answers are turned down",
+      "title": "Gamma"
+     },
+     "kind": {
+      "enum": [
+       "weighted-cross-entropy",
+       "focal"
+      ],
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "title": "Loss",
     "type": "object"
    },
    "ModelMetrics": {
     "properties": {
      "confusion": {
       "$ref": "#/components/schemas/Confusion"
+     },
+     "feature_set": {
+      "enum": [
+       "raw",
+       "engineered"
+      ],
+      "title": "Feature Set",
+      "type": "string"
      },
      "fraud_rate": {
       "description": "Precision of flagging at random",
@@ -93,7 +294,8 @@
       "enum": [
        "logistic-regression",
        "xgboost",
-       "lstm"
+       "lstm",
+       "lstm-focal"
       ],
       "title": "Name",
       "type": "string"
@@ -125,6 +327,9 @@
       "description": "Null when nothing is flagged",
       "title": "Precision"
      },
+     "raw_vs_engineered": {
+      "$ref": "#/components/schemas/FeatureComparison"
+     },
      "recall": {
       "title": "Recall",
       "type": "number"
@@ -145,6 +350,7 @@
     },
     "required": [
      "name",
+     "feature_set",
      "view",
      "operating_threshold",
      "threshold_used",
@@ -153,87 +359,42 @@
      "precision",
      "recall",
      "confusion",
-     "pr_curve"
+     "pr_curve",
+     "raw_vs_engineered"
     ],
     "title": "ModelMetrics",
     "type": "object"
    },
    "ModelSummary": {
     "properties": {
-     "metrics": {
-      "anyOf": [
-       {
-        "additionalProperties": {
-         "$ref": "#/components/schemas/Topline"
-        },
-        "propertyNames": {
-         "enum": [
-          "headline",
-          "all"
-         ]
-        },
-        "type": "object"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Metrics"
-     },
      "name": {
       "enum": [
        "logistic-regression",
        "xgboost",
-       "lstm"
+       "lstm",
+       "lstm-focal"
       ],
       "title": "Name",
       "type": "string"
      },
-     "status": {
-      "enum": [
-       "trained",
-       "untrained"
-      ],
-      "title": "Status",
-      "type": "string"
-     },
-     "target_recall": {
-      "anyOf": [
-       {
-        "type": "number"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Target Recall"
-     },
-     "threshold": {
-      "anyOf": [
-       {
-        "type": "number"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Threshold"
-     },
-     "version": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Version"
+     "variants": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/VariantSummary"
+      },
+      "description": "One per feature set",
+      "propertyNames": {
+       "enum": [
+        "raw",
+        "engineered"
+       ]
+      },
+      "title": "Variants",
+      "type": "object"
      }
     },
     "required": [
      "name",
-     "status"
+     "variants"
     ],
     "title": "ModelSummary",
     "type": "object"
@@ -335,8 +496,16 @@
    },
    "Prediction": {
     "properties": {
+     "feature_set": {
+      "enum": [
+       "raw",
+       "engineered"
+      ],
+      "title": "Feature Set",
+      "type": "string"
+     },
      "fraud_probability": {
-      "description": "The score with the training loss weight undone",
+      "description": "The score as a probability: the training loss weight undone, or calibrated",
       "title": "Fraud Probability",
       "type": "number"
      },
@@ -357,7 +526,8 @@
       "enum": [
        "logistic-regression",
        "xgboost",
-       "lstm"
+       "lstm",
+       "lstm-focal"
       ],
       "title": "Model",
       "type": "string"
@@ -384,6 +554,7 @@
     "required": [
      "transaction_id",
      "model",
+     "feature_set",
      "model_version",
      "score",
      "fraud_probability",
@@ -472,15 +643,143 @@
     ],
     "title": "ValidationError",
     "type": "object"
+   },
+   "VariantSummary": {
+    "properties": {
+     "loss": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Loss"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "metrics": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "$ref": "#/components/schemas/Topline"
+        },
+        "propertyNames": {
+         "enum": [
+          "headline",
+          "all"
+         ]
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Metrics"
+     },
+     "status": {
+      "enum": [
+       "trained",
+       "untrained"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "target_recall": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Recall"
+     },
+     "threshold": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Threshold"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "VariantSummary",
+    "type": "object"
    }
   }
  },
  "info": {
   "title": "Fraud-Detection-CBA",
-  "version": "0.1.0"
+  "version": "0.2.0"
  },
  "openapi": "3.1.0",
  "paths": {
+  "/compare": {
+   "get": {
+    "description": "Every model on raw and on engineered features: test-period toplines, PR-AUC first.",
+    "operationId": "compare_compare_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "view",
+      "required": false,
+      "schema": {
+       "default": "headline",
+       "enum": [
+        "headline",
+        "all"
+       ],
+       "title": "View",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Comparison"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Compare",
+    "tags": [
+     "models"
+    ]
+   }
+  },
   "/health": {
    "get": {
     "operationId": "health_health_get",
@@ -504,7 +803,7 @@
   },
   "/models": {
    "get": {
-    "description": "Every model with its topline metrics on the test period.",
+    "description": "Every model, and for each feature set its topline metrics on the test period.",
     "operationId": "list_models_models_get",
     "responses": {
      "200": {
@@ -530,7 +829,7 @@
   },
   "/models/{name}/metrics": {
    "get": {
-    "description": "PR curve and confusion matrix on the test period. Without a threshold, the model's own is used.",
+    "description": "PR curve and confusion matrix on the test period, and the model's raw and engineered toplines.\n\nWithout a threshold, the variant's own is used.",
     "operationId": "model_metrics_models__name__metrics_get",
     "parameters": [
      {
@@ -571,6 +870,22 @@
         "all"
        ],
        "title": "View",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Which of the model's variants",
+      "in": "query",
+      "name": "feature_set",
+      "required": false,
+      "schema": {
+       "default": "engineered",
+       "description": "Which of the model's variants",
+       "enum": [
+        "raw",
+        "engineered"
+       ],
+       "title": "Feature Set",
        "type": "string"
       }
      }
@@ -614,6 +929,22 @@
       "required": true,
       "schema": {
        "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Which of the model's variants",
+      "in": "query",
+      "name": "feature_set",
+      "required": false,
+      "schema": {
+       "default": "engineered",
+       "description": "Which of the model's variants",
+       "enum": [
+        "raw",
+        "engineered"
+       ],
+       "title": "Feature Set",
        "type": "string"
       }
      }

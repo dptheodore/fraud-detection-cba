@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from fraud_cba.api.main import create_app
+from fraud_cba.data.features import load_features
 from fraud_cba.data.load import Expected, load_files
 from fraud_cba.db import make_engine
 from tests.conftest import World
@@ -65,9 +66,17 @@ def expected(world: World) -> Expected:
 
 
 @pytest.fixture
-def loaded(engine: Engine, files: list[Path], expected: Expected) -> Engine:
+def transactions_only(engine: Engine, files: list[Path], expected: Expected) -> Engine:
+    """The dataset loaded as V1 loaded it, with no engineered features."""
     assert load_files(engine, files, expected)
     return engine
+
+
+@pytest.fixture
+def loaded(transactions_only: Engine, files: list[Path]) -> Engine:
+    """The dataset and its engineered features."""
+    assert load_features(transactions_only, files)
+    return transactions_only
 
 
 @pytest.fixture

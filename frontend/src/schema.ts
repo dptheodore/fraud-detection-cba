@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare
+         * @description Every model on raw and on engineered features: test-period toplines, PR-AUC first.
+         */
+        get: operations["compare_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -30,7 +50,7 @@ export interface paths {
         };
         /**
          * List Models
-         * @description Every model with its topline metrics on the test period.
+         * @description Every model, and for each feature set its topline metrics on the test period.
          */
         get: operations["list_models_models_get"];
         put?: never;
@@ -50,7 +70,9 @@ export interface paths {
         };
         /**
          * Model Metrics
-         * @description PR curve and confusion matrix on the test period. Without a threshold, the model's own is used.
+         * @description PR curve and confusion matrix on the test period, and the model's raw and engineered toplines.
+         *
+         *     Without a threshold, the variant's own is used.
          */
         get: operations["model_metrics_models__name__metrics_get"];
         put?: never;
@@ -85,6 +107,31 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CompareRow */
+        CompareRow: {
+            engineered: components["schemas"]["Topline"] | null;
+            /**
+             * Model
+             * @enum {string}
+             */
+            model: "logistic-regression" | "xgboost" | "lstm" | "lstm-focal";
+            /**
+             * Pr Auc Change
+             * @description Engineered minus raw; null unless both trained
+             */
+            pr_auc_change: number | null;
+            raw: components["schemas"]["Topline"] | null;
+        };
+        /** Comparison */
+        Comparison: {
+            /** Rows */
+            rows: components["schemas"]["CompareRow"][];
+            /**
+             * View
+             * @enum {string}
+             */
+            view: "headline" | "all";
+        };
         /** Confusion */
         Confusion: {
             /** False Negatives */
@@ -105,6 +152,19 @@ export interface components {
             /** Threshold */
             threshold: number;
         };
+        /**
+         * FeatureComparison
+         * @description One model on raw and on engineered features, in one view of the test period.
+         */
+        FeatureComparison: {
+            engineered: components["schemas"]["Topline"] | null;
+            /**
+             * Pr Auc Change
+             * @description Engineered minus raw; null unless both trained
+             */
+            pr_auc_change: number | null;
+            raw: components["schemas"]["Topline"] | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -112,15 +172,54 @@ export interface components {
         };
         /** Health */
         Health: {
+            /** Feature Version */
+            feature_version: string;
+            /**
+             * Features
+             * @description Whether engineered features are loaded, by the feature code this API runs
+             * @enum {string}
+             */
+            features: "current" | "missing" | "stale";
             /**
              * Status
              * @constant
              */
             status: "ok";
         };
+        /**
+         * Loss
+         * @description How the variant was trained to tell fraud from legit.
+         */
+        Loss: {
+            /**
+             * Alpha
+             * @description Focal loss: weight of fraud; legit rows get 1 - alpha
+             */
+            alpha?: number | null;
+            /**
+             * Fraud Weight
+             * @description Weighted cross-entropy: how many times each fraud counts
+             */
+            fraud_weight?: number | null;
+            /**
+             * Gamma
+             * @description Focal loss: how much confident answers are turned down
+             */
+            gamma?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "weighted-cross-entropy" | "focal";
+        };
         /** ModelMetrics */
         ModelMetrics: {
             confusion: components["schemas"]["Confusion"];
+            /**
+             * Feature Set
+             * @enum {string}
+             */
+            feature_set: "raw" | "engineered";
             /**
              * Fraud Rate
              * @description Precision of flagging at random
@@ -130,7 +229,7 @@ export interface components {
              * Name
              * @enum {string}
              */
-            name: "logistic-regression" | "xgboost" | "lstm";
+            name: "logistic-regression" | "xgboost" | "lstm" | "lstm-focal";
             /** Operating Threshold */
             operating_threshold: number;
             /** Pr Auc */
@@ -142,6 +241,7 @@ export interface components {
              * @description Null when nothing is flagged
              */
             precision: number | null;
+            raw_vs_engineered: components["schemas"]["FeatureComparison"];
             /** Recall */
             recall: number;
             /**
@@ -157,26 +257,18 @@ export interface components {
         };
         /** ModelSummary */
         ModelSummary: {
-            /** Metrics */
-            metrics?: {
-                [key: string]: components["schemas"]["Topline"];
-            } | null;
             /**
              * Name
              * @enum {string}
              */
-            name: "logistic-regression" | "xgboost" | "lstm";
+            name: "logistic-regression" | "xgboost" | "lstm" | "lstm-focal";
             /**
-             * Status
-             * @enum {string}
+             * Variants
+             * @description One per feature set
              */
-            status: "trained" | "untrained";
-            /** Target Recall */
-            target_recall?: number | null;
-            /** Threshold */
-            threshold?: number | null;
-            /** Version */
-            version?: string | null;
+            variants: {
+                [key: string]: components["schemas"]["VariantSummary"];
+            };
         };
         /** PredictRequest */
         PredictRequest: {
@@ -223,8 +315,13 @@ export interface components {
         /** Prediction */
         Prediction: {
             /**
+             * Feature Set
+             * @enum {string}
+             */
+            feature_set: "raw" | "engineered";
+            /**
              * Fraud Probability
-             * @description The score with the training loss weight undone
+             * @description The score as a probability: the training loss weight undone, or calibrated
              */
             fraud_probability: number;
             /**
@@ -240,7 +337,7 @@ export interface components {
              * Model
              * @enum {string}
              */
-            model: "logistic-regression" | "xgboost" | "lstm";
+            model: "logistic-regression" | "xgboost" | "lstm" | "lstm-focal";
             /** Model Version */
             model_version: string;
             /**
@@ -284,6 +381,25 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VariantSummary */
+        VariantSummary: {
+            loss?: components["schemas"]["Loss"] | null;
+            /** Metrics */
+            metrics?: {
+                [key: string]: components["schemas"]["Topline"];
+            } | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "trained" | "untrained";
+            /** Target Recall */
+            target_recall?: number | null;
+            /** Threshold */
+            threshold?: number | null;
+            /** Version */
+            version?: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -293,6 +409,37 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    compare_compare_get: {
+        parameters: {
+            query?: {
+                view?: "headline" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;
@@ -338,6 +485,8 @@ export interface operations {
             query?: {
                 threshold?: number | null;
                 view?: "headline" | "all";
+                /** @description Which of the model's variants */
+                feature_set?: "raw" | "engineered";
             };
             header?: never;
             path: {
@@ -369,7 +518,10 @@ export interface operations {
     };
     predict_predict__name__post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Which of the model's variants */
+                feature_set?: "raw" | "engineered";
+            };
             header?: never;
             path: {
                 name: string;

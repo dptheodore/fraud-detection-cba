@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, NaiveDatetime, WithJsonSchema
 
-from fraud_cba.constants import ModelName, View
+from fraud_cba.constants import FeatureSet, ModelName, View
 
 INT64 = 2**63 - 1
 
@@ -52,9 +52,13 @@ class PredictRequest(Transaction):
 class Prediction(BaseModel):
     transaction_id: UUID
     model: ModelName
+    feature_set: FeatureSet
     model_version: str
     score: Annotated[float, Field(description="What the threshold applies to")]
-    fraud_probability: Annotated[float, Field(description="The score with the training loss weight undone")]
+    fraud_probability: Annotated[
+        float,
+        Field(description="The score as a probability: the training loss weight undone, or calibrated"),
+    ]
     threshold: float
     is_flagged: bool
     is_first_transaction: bool
@@ -70,13 +74,52 @@ class Topline(BaseModel):
     frauds: int
 
 
-class ModelSummary(BaseModel):
-    name: ModelName
+class Loss(BaseModel):
+    """How the variant was trained to tell fraud from legit."""
+
+    kind: Literal["weighted-cross-entropy", "focal"]
+    fraud_weight: Annotated[
+        float | None, Field(description="Weighted cross-entropy: how many times each fraud counts")
+    ] = None
+    gamma: Annotated[
+        float | None, Field(description="Focal loss: how much confident answers are turned down")
+    ] = None
+    alpha: Annotated[
+        float | None, Field(description="Focal loss: weight of fraud; legit rows get 1 - alpha")
+    ] = None
+
+
+class VariantSummary(BaseModel):
     status: Literal["trained", "untrained"]
     version: str | None = None
     threshold: float | None = None
     target_recall: float | None = None
     metrics: dict[View, Topline] | None = None
+    loss: Loss | None = None
+
+
+class ModelSummary(BaseModel):
+    name: ModelName
+    variants: Annotated[dict[FeatureSet, VariantSummary], Field(description="One per feature set")]
+
+
+class FeatureComparison(BaseModel):
+    """One model on raw and on engineered features, in one view of the test period."""
+
+    raw: Topline | None
+    engineered: Topline | None
+    pr_auc_change: Annotated[
+        float | None, Field(description="Engineered minus raw; null unless both trained")
+    ]
+
+
+class CompareRow(FeatureComparison):
+    model: ModelName
+
+
+class Comparison(BaseModel):
+    view: View
+    rows: list[CompareRow]
 
 
 class Confusion(BaseModel):
@@ -94,6 +137,7 @@ class CurvePoint(BaseModel):
 
 class ModelMetrics(BaseModel):
     name: ModelName
+    feature_set: FeatureSet
     view: View
     operating_threshold: float
     threshold_used: Annotated[float, Field(description="The nearest threshold with exact counts")]
@@ -103,7 +147,13 @@ class ModelMetrics(BaseModel):
     recall: float
     confusion: Confusion
     pr_curve: list[CurvePoint]
+    raw_vs_engineered: FeatureComparison
 
 
 class Health(BaseModel):
     status: Literal["ok"]
+    features: Annotated[
+        Literal["current", "missing", "stale"],
+        Field(description="Whether engineered features are loaded, by the feature code this API runs"),
+    ]
+    feature_version: str

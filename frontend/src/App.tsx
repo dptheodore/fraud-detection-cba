@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getModels, type View } from "./api";
+import { type FeatureSet, getModels, type View } from "./api";
 import { Compare } from "./Compare";
 import { LABELS } from "./format";
 import { ModelDetail } from "./ModelDetail";
@@ -19,6 +19,7 @@ function useHash(): string {
 export function App() {
   const path = useHash();
   const [view, setView] = useState<View>("headline");
+  const [featureSet, setFeatureSet] = useState<FeatureSet>("engineered");
   const models = useAsync("models", getModels);
   const model = models.data?.find((m) => path === `/models/${m.name}`);
   const link = (to: string, text: string) => (
@@ -53,8 +54,26 @@ export function App() {
             </label>
           </fieldset>
         )}
-        {models.data && path === "/" && <Compare models={models.data} view={view} />}
-        {model && <ModelDetail key={model.name} model={model} view={view} />}
+        {models.data && path !== "/predict" && (
+          <fieldset className="views">
+            <legend>Features</legend>
+            <label>
+              <input
+                type="radio"
+                name="features"
+                checked={featureSet === "engineered"}
+                onChange={() => setFeatureSet("engineered")}
+              />
+              Engineered: the transaction and the card's recent history
+            </label>
+            <label>
+              <input type="radio" name="features" checked={featureSet === "raw"} onChange={() => setFeatureSet("raw")} />
+              Raw: the transaction's own fields
+            </label>
+          </fieldset>
+        )}
+        {models.data && path === "/" && <Compare models={models.data} view={view} featureSet={featureSet} />}
+        {model && <ModelDetail key={`${model.name} ${featureSet}`} model={model} view={view} featureSet={featureSet} />}
         {models.data && path === "/predict" && <Predict models={models.data} />}
         {models.data && !model && path !== "/" && path !== "/predict" && (
           <p>

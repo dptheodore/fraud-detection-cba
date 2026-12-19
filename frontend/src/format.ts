@@ -1,17 +1,30 @@
-import type { ModelName } from "./api";
+import type { FeatureSet, ModelName } from "./api";
 
 export const LABELS: Record<ModelName, string> = {
   "logistic-regression": "Logistic regression",
   xgboost: "XGBoost",
   lstm: "LSTM",
+  "lstm-focal": "LSTM, focal loss",
 };
 
-/** Color belongs to the model, whatever else is on screen. */
+export const FEATURE_LABELS: Record<FeatureSet, string> = {
+  engineered: "engineered features",
+  raw: "raw features",
+};
+
+/** Color belongs to the model, whatever else is on screen. Raw features draw it dashed. */
 export const COLORS: Record<ModelName, string> = {
   "logistic-regression": "var(--series-1)",
   xgboost: "var(--series-2)",
   lstm: "var(--series-3)",
+  "lstm-focal": "var(--series-4)",
 };
+
+/** A PR-AUC difference, signed. */
+export function change(d: number | null | undefined): string {
+  if (d == null) return "–";
+  return `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(3)}`;
+}
 
 export const integer = (n: number) => n.toLocaleString("en-US");
 

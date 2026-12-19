@@ -9,6 +9,7 @@
   --series-1: #2a78d6;
   --series-2: #eb6834;
   --series-3: #1baf7a;
+  --series-4: #9150c8;
   font: 16px/1.5 system-ui, sans-serif;
   color: var(--ink);
   background: var(--surface);
@@ -25,6 +26,7 @@
     --series-1: #3987e5;
     --series-2: #d95926;
     --series-3: #199e70;
+    --series-4: #a874e0;
   }
 }
 * { box-sizing: border-box; }
@@ -56,10 +58,16 @@ tbody th { font-weight: 500; }
 .num { text-align: right; }
 .confusion { max-width: 560px; }
 .key { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 8px; vertical-align: middle; }
+.key.raw { -webkit-mask: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 7px); mask: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 7px); }
+.change-up { color: var(--series-3); }
+.change-down { color: var(--danger); }
 
 .tiles { display: flex; flex-wrap: wrap; gap: 16px 48px; margin: 16px 0; }
 .tiles dt { color: var(--ink-2); font-size: 0.9rem; }
 .tiles dd { margin: 0; font-size: 1.75rem; font-weight: 600; }
+.settings { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 8px 0; }
+.settings dt { color: var(--ink-2); font-size: 0.9rem; }
+.settings dd { margin: 0; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 12px 0; }
 .grow { flex: 1 1 320px; }
@@ -84,6 +92,7 @@ button:disabled { cursor: default; opacity: 0.6; }
 .crosshair { stroke: var(--ink-2); stroke-width: 1; }
 .tick, .axis { fill: var(--ink-2); font-size: 12px; }
 .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.line.raw { stroke-dasharray: 6 5; stroke-width: 1.5; }
 .dot { stroke: var(--surface); stroke-width: 2; }
 .tooltip {
   position: absolute; top: 12px; pointer-events: none; max-width: 48%;

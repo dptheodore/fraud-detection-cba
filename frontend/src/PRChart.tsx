@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type PointerEvent, useState } from "react";
-import type { ModelMetrics, ModelName } from "./api";
-import { COLORS, LABELS, percent, threshold } from "./format";
+import type { FeatureSet, ModelMetrics, ModelName } from "./api";
+import { COLORS, FEATURE_LABELS, LABELS, percent, threshold } from "./format";
 
 const W = 640;
 const H = 380;
@@ -11,6 +11,7 @@ const TICKS = [0, 0.25, 0.5, 0.75, 1];
 
 export interface Series {
   name: ModelName;
+  featureSet: FeatureSet;
   curve: ModelMetrics["pr_curve"];
   /** The threshold in use, drawn as a dot. */
   point?: { recall: number; precision: number | null };
@@ -21,8 +22,15 @@ export function at(curve: Series["curve"], recall: number) {
   return curve.find((p) => p.recall >= recall - 1e-9);
 }
 
+const id = (s: Series) => `${s.name}:${s.featureSet}`;
+
 export function PRChart({ series, fraudRate }: { series: Series[]; fraudRate: number }) {
   const [recall, setRecall] = useState<number>();
+  const mixed = new Set(series.map((s) => s.featureSet)).size > 1;
+  const label = (s: Series) => (mixed ? `${LABELS[s.name]}, ${FEATURE_LABELS[s.featureSet]}` : LABELS[s.name]);
+  const Key = ({ s }: { s: Series }) => (
+    <span className={s.featureSet === "raw" && mixed ? "key raw" : "key"} style={{ background: COLORS[s.name] }} />
+  );
 
   function move(e: PointerEvent<SVGSVGElement>) {
     const box = e.currentTarget.getBoundingClientRect();
@@ -42,9 +50,9 @@ export function PRChart({ series, fraudRate }: { series: Series[]; fraudRate: nu
       {series.length > 1 && (
         <ul className="legend">
           {series.map((s) => (
-            <li key={s.name}>
-              <span className="key" style={{ background: COLORS[s.name] }} />
-              {LABELS[s.name]}
+            <li key={id(s)}>
+              <Key s={s} />
+              {label(s)}
             </li>
           ))}
         </ul>
@@ -53,7 +61,7 @@ export function PRChart({ series, fraudRate }: { series: Series[]; fraudRate: nu
         <svg
           viewBox={`0 0 ${W} ${H}`}
           role="img"
-          aria-label={`Precision against recall for ${series.map((s) => LABELS[s.name]).join(", ")}. Arrow keys read values.`}
+          aria-label={`Precision against recall for ${series.map(label).join("; ")}. Arrow keys read values.`}
           tabIndex={0}
           onPointerMove={move}
           onPointerLeave={() => setRecall(undefined)}
@@ -82,8 +90,8 @@ export function PRChart({ series, fraudRate }: { series: Series[]; fraudRate: nu
           {recall !== undefined && <line className="crosshair" x1={x(recall)} x2={x(recall)} y1={y(0)} y2={y(1)} />}
           {series.map((s) => (
             <polyline
-              key={s.name}
-              className="line"
+              key={id(s)}
+              className={s.featureSet === "raw" && mixed ? "line raw" : "line"}
               stroke={COLORS[s.name]}
               points={s.curve.map((p) => `${x(p.recall).toFixed(1)},${y(p.precision).toFixed(1)}`).join(" ")}
             />
@@ -92,7 +100,7 @@ export function PRChart({ series, fraudRate }: { series: Series[]; fraudRate: nu
             (s) =>
               s.point?.precision != null && (
                 <circle
-                  key={s.name}
+                  key={id(s)}
                   className="dot"
                   r={5}
                   cx={x(s.point.recall)}
@@ -112,11 +120,11 @@ export function PRChart({ series, fraudRate }: { series: Series[]; fraudRate: nu
             {series.map((s) => {
               const p = at(s.curve, recall);
               return (
-                <div key={s.name}>
-                  <span className="key" style={{ background: COLORS[s.name] }} />
+                <div key={id(s)}>
+                  <Key s={s} />
                   <strong>{percent(p?.precision)}</strong> precision{" "}
                   <span className="muted">
-                    {LABELS[s.name]}
+                    {label(s)}
                     {p && ` at ${threshold(p.threshold)}`}
                   </span>
                 </div>
@@ -127,6 +135,7 @@ export function PRChart({ series, fraudRate }: { series: Series[]; fraudRate: nu
       </div>
       <figcaption className="muted">
         {series.some((s) => s.point) && "Dots mark the threshold in use. "}
+        {mixed && "Dashed lines are raw features. "}
         The grey line at the bottom is flagging at random ({percent(fraudRate)} precision).
       </figcaption>
     </figure>

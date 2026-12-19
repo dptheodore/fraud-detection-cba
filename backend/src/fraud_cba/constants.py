@@ -32,8 +32,16 @@ SCENARIOS = {
 # the bank has already blocked (13) are left out because single fields give them away.
 HEADLINE_SCENARIOS = (3, 4, 5, 8, 9, 10, 11, 12, 14)
 
-ModelName = Literal["logistic-regression", "xgboost", "lstm"]
+ModelName = Literal["logistic-regression", "xgboost", "lstm", "lstm-focal"]
 MODEL_NAMES: tuple[ModelName, ...] = get_args(ModelName)
+
+# raw: the transaction's own fields. engineered: those plus the history features in features/engineered.py.
+FeatureSet = Literal["raw", "engineered"]
+FEATURE_SETS: tuple[FeatureSet, ...] = get_args(FeatureSet)
+
+# Every model is trained once per feature set.
+Variant = tuple[ModelName, FeatureSet]
+VARIANTS: tuple[Variant, ...] = tuple((m, f) for m in MODEL_NAMES for f in FEATURE_SETS)
 
 View = Literal["headline", "all"]
 VIEWS: tuple[View, ...] = get_args(View)
